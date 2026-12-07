@@ -65,7 +65,6 @@ import {
 import {
   KROMDRAAI_MAP_BOUNDS,
   type PlotMapPoint,
-  gpsToImagePercent,
   interpolatePlotCoordinates,
 } from "@/lib/map-coordinates";
 import { BusinessProfile } from "@/components/business-profile";
@@ -377,17 +376,10 @@ const PLOT_IMAGE_COORDINATES: Record<string, { x: number; y: number }> = {
 };
 
 const samples: Record<FeedKey, Row[]> = {
-  businesses: [
-      ],
-  marketplace: [
-    
-  ],
-  events: [
-    
-  ],
-  notices: [
-    
-  ],
+  businesses: [],
+  marketplace: [],
+  events: [],
+  notices: [],
 };
 
 // Notices placed immediately after Home and before Businesses
@@ -478,19 +470,6 @@ function splitMultiCategories(raw: string): string[] {
     .split(/[,;|]+|\s+\+\s+/)
     .map((part) => part.trim())
     .filter(Boolean);
-}
-
-function localizeMultiCategory(value: unknown, lang: Lang): string {
-  const clean =
-    typeof value === "string"
-      ? value.trim()
-      : value
-        ? String(value).trim()
-        : "";
-  if (!clean) return "";
-  const parts = splitMultiCategories(clean);
-  if (parts.length <= 1) return localizeCategory(clean, lang);
-  return parts.map((p) => localizeCategory(p, lang)).join(" · ");
 }
 
 function categoryName(value: unknown, lang: Lang) {
@@ -599,6 +578,7 @@ type SheetPlotCoords = {
   corners: GpsPoint[];
   center: GpsPoint;
   gate?: GpsPoint;
+  colour?: string;
 };
 
 const DRAW_LAT0 = -24.95;
@@ -612,24 +592,18 @@ function gpsToMeters(pt: GpsPoint): { x: number; y: number } {
   return { x, y };
 }
 
-function metersToGps(x: number, y: number): GpsPoint {
-  const lng =
-    DRAW_LON0 + x / (111320 * Math.cos((DRAW_LAT0 * Math.PI) / 180));
-  const lat = DRAW_LAT0 + y / 110850;
-  return { lat, lng };
-}
 const MAP_ORIGIN_MX = -750;
 const MAP_ORIGIN_MY = 150;
 const MAP_ORIGIN_SX = 442;
-const MAP_ORIGIN_SY = 462;
-const MAP_PX_PER_METER_X = 0.148;
-const MAP_PX_PER_METER_Y = 0.142;
+const MAP_ORIGIN_SY = 415;
+const MAP_PX_PER_METER_X = 0.092;
+const MAP_PX_PER_METER_Y = 0.092;
 
 function metersToSvg(mx: number, my: number): { xSvg: number; ySvg: number } {
   const dx = mx - MAP_ORIGIN_MX;
   const dy = my - MAP_ORIGIN_MY;
-  const cosT = Math.cos(DRAW_THETA);
-  const sinT = Math.sin(DRAW_THETA);
+  const cosT = Math.cos(-DRAW_THETA);
+  const sinT = Math.sin(-DRAW_THETA);
   const rx = dx * cosT - dy * sinT;
   const ry = dx * sinT + dy * cosT;
 
@@ -637,6 +611,15 @@ function metersToSvg(mx: number, my: number): { xSvg: number; ySvg: number } {
     xSvg: MAP_ORIGIN_SX + rx * MAP_PX_PER_METER_X,
     ySvg: MAP_ORIGIN_SY - ry * MAP_PX_PER_METER_Y,
   };
+}
+
+function normalizeSheetColour(raw: string): string | undefined {
+  const clean = String(raw || "").trim();
+  if (!clean || clean.toUpperCase() === "N/A" || clean === "-") return undefined;
+  if (/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(clean)) return clean;
+  if (/^(rgb|hsl)a?\([^)]+\)$/i.test(clean)) return clean;
+  if (/^[a-zA-Z]{3,24}$/.test(clean)) return clean.toLowerCase();
+  return undefined;
 }
 
 function parseLatLngPair(raw: string): GpsPoint | null {
@@ -701,7 +684,6 @@ function gpsToMapFraction(
   };
 }
 
-
 async function loadMapCoords(): Promise<Record<string, SheetPlotCoords>> {
   const response = await fetch(MAP_COORDS_CSV_URL, {
     method: "GET",
@@ -731,26 +713,38 @@ async function loadMapCoords(): Promise<Record<string, SheetPlotCoords>> {
       parseLatLngPair(row["corner 3"] || ""),
       parseLatLngPair(row["corner 4"] || ""),
     ].filter((pt): pt is GpsPoint => pt !== null);
-   const orderedCorners = applyScriptPlotFixes(
+
+    const orderedCorners = applyScriptPlotFixes(
       Number.parseInt(plotMatch[1], 10),
       rawCorners,
     );
 
     const gate = parseLatLngPair(row["gate"] || "") || undefined;
-    if (orderedCorners.length === 0 && !gate) continue;
+    const colour = normalizeSheetColour(
+      row["colour"] ||
+        row["color"] ||
+        row["plot colour"] ||
+        row["plot color"] ||
+        "",
+    );
+
+    if (orderedCorners.length === 0 && !gate && !colour) continue;
 
     const refPoints =
       orderedCorners.length > 0 ? orderedCorners : gate ? [gate] : [];
-    const center: GpsPoint = {
-      lat: refPoints.reduce((s, p) => s + p.lat, 0) / refPoints.length,
-      lng: refPoints.reduce((s, p) => s + p.lng, 0) / refPoints.length,
-    };
+    const center: GpsPoint = refPoints.length
+      ? {
+          lat: refPoints.reduce((s, p) => s + p.lat, 0) / refPoints.length,
+          lng: refPoints.reduce((s, p) => s + p.lng, 0) / refPoints.length,
+        }
+      : { lat: DRAW_LAT0, lng: DRAW_LON0 };
 
     out[plotKey] = {
       plotNumber: plotKey,
       corners: orderedCorners,
       center,
       gate,
+      colour,
     };
   }
   return out;
@@ -2221,21 +2215,11 @@ function AppContent() {
       new URLSearchParams(window.location.search).get("editMap") === "1";
 
     const bizList = feeds.businesses.rows.filter(isVisibleBusiness);
-    const businessPlotSet = new Set(
-      bizList
-        .map((b) =>
-          parsePlotNumber(
-            pickField(b, ["Plotnommer / Plot Number", "Plot Number"]),
-          ),
-        )
-        .filter((num): num is number => num !== null)
-        .map((num) => String(num)),
-    );
 
     const plottedBusinesses = bizList.map((biz, idx) => {
       const rawCat = pickField(biz, ["Kategorie / Category", "Category"]);
       const cat = localizeCategory(rawCat, "en");
-      const palette = plotCategoryColors[cat] || {
+      const basePalette = plotCategoryColors[cat] || {
         fill: "#475569",
         stroke: "#1e293b",
         label: cat || t.businesses,
@@ -2245,6 +2229,15 @@ function AppContent() {
         "Plot Number",
       ]);
       const plotNum = parsePlotNumber(plotRaw);
+      const sheetPlot =
+        plotNum !== null ? mapCoords[String(plotNum)] : undefined;
+      const palette = sheetPlot?.colour
+        ? {
+            fill: sheetPlot.colour,
+            stroke: sheetPlot.colour,
+            label: basePalette.label,
+          }
+        : basePalette;
       return { biz, idx, plotNum, palette };
     });
 
@@ -2702,7 +2695,7 @@ function AppContent() {
                 data-testid="kromdraai-real-map-image"
               />
 
-                <svg
+              <svg
                 viewBox="0 0 1000 750"
                 style={{
                   position: "absolute",

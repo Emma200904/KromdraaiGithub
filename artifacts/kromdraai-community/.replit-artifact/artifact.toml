@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Kromdraai Community"
+description = "A bilingual, mobile-friendly community hub for Kromdraai residents to find local businesses, buy and sell items, view plot maps, and share community events."
+version = "1.0.0"
+id = "artifacts/kromdraai-community"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18398
+
+[services.development]
+run = "pnpm --filter @workspace/kromdraai-community run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/kromdraai-community", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/kromdraai-community/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18398"
+BASE_PATH = "/"

@@ -1,0 +1,28 @@
+Make these five targeted updates to the Kromdraai Community app:
+
+1. **Fix Business Card & Profile Logo Sizing:**
+   - Constrain the business thumbnail image on the main Business directory cards to a neat fixed square (`w-16 h-16 rounded-lg object-cover shrink-0`) and inside the Business Profile Overview header to a fixed square (`w-20 h-20 rounded-xl object-cover shrink-0`) so tall vertical flyers never overflow their containers.
+   - Keep the image clickable to open the full-screen lightbox, and add `referrerPolicy="no-referrer"` to all Google Drive `<img>` tags so images load reliably on mobile browsers.
+
+2. **Clean Language Separation on "Fire" Labels:**
+   - Ensure the Emergency Banner button and Events & Info filter pill show ONLY **"Fire"** when the language toggle is set to **EN**, and ONLY **"Veldbrand"** when switched to **AFR** (do not show "Brand / Fire" combined).
+   - Keep flexible matching underneath so rows from the Google Sheet containing either "Fire", "Brand", or "Brand / Veldbrand / Fire" still display under that filter.
+
+3. **Reorder Events & Info Filter Pills:**
+   - Set the exact order of the filter pills in the Events & Info section to:
+     1. **All** (`Alles`)
+     2. **Important Notice** (`Belangrike Kennisgewing`)
+     3. **Fire** (`Veldbrand`)
+     4. **Community Event** (`Gemeenskapsgeleentheid`)
+     5. **Lost & Found** (`Verlore & Gevind`)
+     6. **Roads** (`Paaie`)
+
+4. **Interactive Tap-for-Directions on the Kromdraai Plot Map:**
+   - Keep the zoomable Kromdraai plot map image on the **Plot Map** tab.
+   - Add an interactive **"Tap Map for Directions"** mode: when a user taps/clicks a plot on the map image (accounting for current zoom and pan), drop a visual pin marker at that spot and calculate the approximate GPS coordinates using bilinear interpolation between these corner bounds (stored in `src/data/config.js` so they can be fine-tuned easily):
+     - Top-Left: `lat: -24.920466, lng: 27.842329`
+     - Top-Right: `lat: -24.934309, lng: 27.926260`
+     - Bottom-Left: `lat: -24.973206, lng: 27.832747`
+     - Bottom-Right: `lat: -24.988016, lng: 27.886732`
+   - Show a floating card with the tapped coordinates and a **"Navigate via Google Maps"** button (`https://google.com{lat},${lng}`).
+   - Also show a quick-select list below the map for businesses that already have exact `Google Maps Pin Link` entries in the `Businesses` sheet.

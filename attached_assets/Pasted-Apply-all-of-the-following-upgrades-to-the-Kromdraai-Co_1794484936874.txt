@@ -1,0 +1,32 @@
+Apply all of the following upgrades to the Kromdraai Community web app while keeping it 100% frontend-only with no paid backend:
+
+### 1. Default to Afrikaans (AFR) & Bilingual Sheet Compatibility
+- **Default Language = Afrikaans (`AFR`):** Set the app's default language on initial load to **Afrikaans (`AFR`)**, with the top header toggle allowing users to switch to **English (`EN`)**.
+- **Complete Afrikaans Translation Audit:** Audit every component, button, hero subtitle, search placeholder, category pill, modal, and sample preview item across the entire app so **100% of visible UI text** displays in natural South African Afrikaans when **AFR** is selected.
+- **Flexible Bilingual Column & Category Matching:** When parsing the three Google Sheet CSVs, trim whitespace and match column names by English substring (e.g., matching `"Business Name"` even if the header is `"Besigheidsnaam / Business Name"`). Similarly, match category/type filter pills flexibly whether the cell contains English, Afrikaans, or bilingual text (e.g., matching `"Restaurant & Food"` or `"Restaurante & Kos"`, `"Animals & Livestock"` or `"Diere & Vee"`, `"Fire"` or `"Brand"`, `"Roads"` or `"Paaie"`).
+
+### 2. Rich Google-Maps-Style Business Detail View & Verified Updates
+- **Authorized & Latest-Only Filtering (Businesses CSV):**
+  - If an `Authorized` column exists and has values, only show rows where `Authorized` equals `"YES"` (treat blank `Authorized` on older rows as allowed so existing rows like Die Waterklip still show).
+  - If the same `Business Name` appears multiple times, keep only the **most recent row** (latest `Timestamp`) so owner updates automatically replace older entries.
+- **Interactive Business Detail Drawer / Page:**
+  - Clicking any business card opens a clean, full **Business Profile View** (like Google Maps) with sub-tabs:
+    1. **Oorsig & Kontak / Overview:** Displays `Logo_URL` (falling back to `Direct_Image_URL` if `Logo_URL` is empty), Business Name, Category, Plot Number, **Opening Hours**, **Primary Contact** with clickable **Call** and **WhatsApp** buttons, **Secondary Contact** with clickable **Call** and **WhatsApp** buttons if provided, and a **"Directions / Aanwysings"** button (`Google Maps Pin Link`).
+    2. **Spyskaart & Dienste / Menu & Services:** Displays `Menu_AF` (in AFR mode) or `Details_EN` / `Menu and/or Services (Text)` (in EN mode), plus a clickable full-screen zoomable flyer from `Menu_Image_URL` (falling back to `Direct_Image_URL`).
+    3. **Spesiale Aanbiedinge / Specials:** Displays `Specials_AF` / `Current Specials (Text)` and a clickable full-screen flyer from `Specials_Image_URL`.
+    4. **Geleenthede / Events:** Displays `Events_AF` / `Upcoming Business Events (Text)` and a clickable full-screen poster from `Event_Poster_URL`.
+  - Also display the business's thumbnail image (`Logo_URL` or `Direct_Image_URL`) directly on the main Business directory card.
+  - Ensure Global Search on the Home tab searches across `Business Name`, `Search Keywords`, `Menu and/or Services (Text)`, `Current Specials (Text)`, and `Upcoming Business Events (Text)`.
+
+### 3. Buy & Sell Improvements (Automatic "R" Currency & Reference Filter)
+- **Automatic "R" Currency Prefix:** Whenever rendering `Price (R)` on Marketplace cards or search results, trim whitespace and automatically prepend `"R"` if the value does not already start with `"R"` or `"r"` (unless it says `"Free"` or `"Gratis"`). For example, `500` must display as `R500`.
+- **Hide Processed Action Rows:** Filter out any Marketplace rows where `Status` equals `"PROCESSED"` or where `Action` contains `"Update"` or `"Sold"` so only active listings appear. If `Generated_Ref` is present, show a subtle reference badge (e.g., `Ref: KD-102`) on the card.
+- **Single Unified Form Button:** Update the **"Mark as Sold / Update Listing"** button on Marketplace cards to open the main Buy & Sell Google Form link so sellers can easily update or mark items sold using their emailed reference number.
+
+### 4. Emergency Banner Fire Quick-Jump + Fire & Roads Categories
+- **Emergency Banner "Brand / Fire" Button:** In the top sticky Emergency Banner, add a prominent **"Brand / Fire"** button next to the emergency call button that navigates directly to **Events & Info** with the **"Fire"** filter selected.
+- **Add "Fire" and "Roads" Filters to Events & Info:** Add **"Brand / Veldbrand"** (`Fire`) and **"Paaie"** (`Roads`) to the category filter pills in **Events & Info** with distinct icons and colors (red/orange for Fire, amber/slate for Roads).
+
+### 5. Live Kromdraai Weather & Automatic Fire Danger Index (FDI) Widget
+- On the Home screen (just below the global search bar), add a compact **"Kromdraai Weer & Brandgevaar / Weather & Fire Risk"** card fetching live weather from Open-Meteo (`https://open-meteo.com`) with no API key required.
+- Show current temperature (°C), humidity (%), wind speed (km/h), a 3-day outlook, and an automatically calculated **South African Fire Danger Index (FDI)** badge (**Blou / Low**, **Groen / Moderate**, **Geel / High**, **Oranje / Very High**, or **Rooi / Extremely High**) in both Afrikaans and English. Clicking the Fire Risk badge jumps to the **Brand / Fire** section in Events & Info.

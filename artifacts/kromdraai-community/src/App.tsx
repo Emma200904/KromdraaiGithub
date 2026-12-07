@@ -619,29 +619,28 @@ function metersToGps(x: number, y: number): GpsPoint {
   return { lat, lng };
 }
 
-// Control anchors mapping script meter coordinates to SVG viewBox (1000 x 750)
-// Tune SVG_X_MIN / SVG_X_MAX / SVG_Y_MIN / SVG_Y_MAX if the whole overlay shifts slightly
-const MAP_ANCHORS: { mx: number; my: number; sx: number; sy: number }[] = [
-  { mx: -2950, my: 2950, sx: 117, sy: 103 }, // NW area near 320 / 285
-  { mx: 1150, my: 2950, sx: 760, sy: 103 }, // NE area near 426 / 430
-  { mx: -2950, my: -2750, sx: 117, sy: 690 }, // SW area near 28 / 67
-  { mx: 1350, my: -2750, sx: 785, sy: 690 }, // SE area near 1 / 386
-  { mx: -850, my: 200, sx: 441, sy: 418 }, // Central area near 176 / 178 / 189
-  { mx: 250, my: -200, sx: 585, sy: 455 }, // Stream / 355-357 area
-];
+const MAP_ORIGIN_MX = -850;
+const MAP_ORIGIN_MY = 200;
+const MAP_ORIGIN_SX = 441;
+const MAP_ORIGIN_SY = 418;
+const MAP_PX_PER_METER_X = 0.145;
+const MAP_PX_PER_METER_Y = 0.105;
 
 function metersToSvg(mx: number, my: number): { xSvg: number; ySvg: number } {
-  let weightSum = 0;
-  let sxSum = 0;
-  let sySum = 0;
+  const dx = mx - MAP_ORIGIN_MX;
+  const dy = my - MAP_ORIGIN_MY;
+  // Rotate by ~13 degrees to match the drawn grid orientation
+  const cosT = Math.cos(DRAW_THETA);
+  const sinT = Math.sin(DRAW_THETA);
+  const rx = dx * cosT - dy * sinT;
+  const ry = dx * sinT + dy * cosT;
 
-  for (const a of MAP_ANCHORS) {
-    const dx = mx - a.mx;
-    const dy = my - a.my;
-    const distSq = dx * dx + dy * dy;
-    if (distSq < 1) {
-      return { xSvg: a.sx, ySvg: a.sy };
-    }
+  return {
+    xSvg: MAP_ORIGIN_SX + rx * MAP_PX_PER_METER_X,
+    // In SVG, y increases downward, so negate ry
+    ySvg: MAP_ORIGIN_SY - ry * MAP_PX_PER_METER_Y,
+  };
+}
     // Smooth inverse-distance-squared weighting for local alignment
     const w = 1 / Math.pow(distSq, 1.35);
     weightSum += w;

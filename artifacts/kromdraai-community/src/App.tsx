@@ -618,12 +618,12 @@ function metersToGps(x: number, y: number): GpsPoint {
   const lat = DRAW_LAT0 + y / 110850;
   return { lat, lng };
 }
-const MAP_ORIGIN_MX = -850;
-const MAP_ORIGIN_MY = 200;
-const MAP_ORIGIN_SX = 441;
-const MAP_ORIGIN_SY = 418;
-const MAP_PX_PER_METER_X = 0.145;
-const MAP_PX_PER_METER_Y = 0.105;
+const MAP_ORIGIN_MX = -750;
+const MAP_ORIGIN_MY = 150;
+const MAP_ORIGIN_SX = 442;
+const MAP_ORIGIN_SY = 462;
+const MAP_PX_PER_METER_X = 0.148;
+const MAP_PX_PER_METER_Y = 0.142;
 
 function metersToSvg(mx: number, my: number): { xSvg: number; ySvg: number } {
   const dx = mx - MAP_ORIGIN_MX;

@@ -596,20 +596,16 @@ const MAP_ORIGIN_MX = -750;
 const MAP_ORIGIN_MY = 150;
 const MAP_ORIGIN_SX = 442;
 const MAP_ORIGIN_SY = 415;
-const MAP_PX_PER_METER_X = 0.092;
-const MAP_PX_PER_METER_Y = 0.092;
+const MAP_PX_PER_METER_X = 0.088;
+const MAP_PX_PER_METER_Y = 0.088;
 
 function metersToSvg(mx: number, my: number): { xSvg: number; ySvg: number } {
   const dx = mx - MAP_ORIGIN_MX;
   const dy = my - MAP_ORIGIN_MY;
-  const cosT = Math.cos(-DRAW_THETA);
-  const sinT = Math.sin(-DRAW_THETA);
-  const rx = dx * cosT - dy * sinT;
-  const ry = dx * sinT + dy * cosT;
 
   return {
-    xSvg: MAP_ORIGIN_SX + rx * MAP_PX_PER_METER_X,
-    ySvg: MAP_ORIGIN_SY - ry * MAP_PX_PER_METER_Y,
+    xSvg: MAP_ORIGIN_SX + dx * MAP_PX_PER_METER_X,
+    ySvg: MAP_ORIGIN_SY - dy * MAP_PX_PER_METER_Y,
   };
 }
 

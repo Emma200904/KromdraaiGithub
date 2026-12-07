@@ -601,9 +601,63 @@ type SheetPlotCoords = {
   gate?: GpsPoint;
 };
 
+const DRAW_LAT0 = -24.95;
+const DRAW_LON0 = 27.875;
+const DRAW_THETA = (13 * Math.PI) / 180;
+
+function gpsToMeters(pt: GpsPoint): { x: number; y: number } {
+  const x =
+    (pt.lng - DRAW_LON0) * 111320 * Math.cos((DRAW_LAT0 * Math.PI) / 180);
+  const y = (pt.lat - DRAW_LAT0) * 110850;
+  return { x, y };
+}
+
+function metersToGps(x: number, y: number): GpsPoint {
+  const lng =
+    DRAW_LON0 + x / (111320 * Math.cos((DRAW_LAT0 * Math.PI) / 180));
+  const lat = DRAW_LAT0 + y / 110850;
+  return { lat, lng };
+}
+
+// Control anchors mapping script meter coordinates to SVG viewBox (1000 x 750)
+// Tune SVG_X_MIN / SVG_X_MAX / SVG_Y_MIN / SVG_Y_MAX if the whole overlay shifts slightly
+const MAP_ANCHORS: { mx: number; my: number; sx: number; sy: number }[] = [
+  { mx: -2950, my: 2950, sx: 117, sy: 103 }, // NW area near 320 / 285
+  { mx: 1150, my: 2950, sx: 760, sy: 103 }, // NE area near 426 / 430
+  { mx: -2950, my: -2750, sx: 117, sy: 690 }, // SW area near 28 / 67
+  { mx: 1350, my: -2750, sx: 785, sy: 690 }, // SE area near 1 / 386
+  { mx: -850, my: 200, sx: 441, sy: 418 }, // Central area near 176 / 178 / 189
+  { mx: 250, my: -200, sx: 585, sy: 455 }, // Stream / 355-357 area
+];
+
+function metersToSvg(mx: number, my: number): { xSvg: number; ySvg: number } {
+  let weightSum = 0;
+  let sxSum = 0;
+  let sySum = 0;
+
+  for (const a of MAP_ANCHORS) {
+    const dx = mx - a.mx;
+    const dy = my - a.my;
+    const distSq = dx * dx + dy * dy;
+    if (distSq < 1) {
+      return { xSvg: a.sx, ySvg: a.sy };
+    }
+    // Smooth inverse-distance-squared weighting for local alignment
+    const w = 1 / Math.pow(distSq, 1.35);
+    weightSum += w;
+    sxSum += w * a.sx;
+    sySum += w * a.sy;
+  }
+
+  return {
+    xSvg: sxSum / weightSum,
+    ySvg: sySum / weightSum,
+  };
+}
+
 function parseLatLngPair(raw: string): GpsPoint | null {
   const clean = String(raw || "").trim();
-  if (!clean) return null;
+  if (!clean || clean.toUpperCase() === "N/A") return null;
   const nums = clean.match(/-?\d+(?:\.\d+)?/g);
   if (!nums || nums.length < 2) return null;
   const lat = Number.parseFloat(nums[0]);
@@ -615,38 +669,53 @@ function parseLatLngPair(raw: string): GpsPoint | null {
 
 function orderPolygonGpsPoints(pts: GpsPoint[]): GpsPoint[] {
   if (pts.length < 3) return pts;
-  const avgLat = pts.reduce((s, p) => s + p.lat, 0) / pts.length;
-  const avgLng = pts.reduce((s, p) => s + p.lng, 0) / pts.length;
-  return [...pts].sort(
-    (a, b) =>
-      Math.atan2(a.lat - avgLat, a.lng - avgLng) -
-      Math.atan2(b.lat - avgLat, b.lng - avgLng),
-  );
+  const meterPts = pts.map((p) => ({ p, m: gpsToMeters(p) }));
+  const avgX = meterPts.reduce((s, item) => s + item.m.x, 0) / meterPts.length;
+  const avgY = meterPts.reduce((s, item) => s + item.m.y, 0) / meterPts.length;
+  const cosT = Math.cos(DRAW_THETA);
+  const sinT = Math.sin(DRAW_THETA);
+
+  return [...meterPts]
+    .sort((a, b) => {
+      const ax = (a.m.x - avgX) * cosT - (a.m.y - avgY) * sinT;
+      const ay = (a.m.x - avgX) * sinT + (a.m.y - avgY) * cosT;
+      const bx = (b.m.x - avgX) * cosT - (b.m.y - avgY) * sinT;
+      const by = (b.m.x - avgX) * sinT + (b.m.y - avgY) * cosT;
+      return Math.atan2(ay, ax) - Math.atan2(by, bx);
+    })
+    .map((item) => item.p);
 }
 
-const MAP_REF_LAT = -24.921436730904176; // Plot 320 corner 1
-const MAP_REF_LON = 27.846990698852352;
-const MAP_REF_X = 116.56; // 3.8 cm / 32.6 cm * 1000
-const MAP_REF_Y = 15.34; // 0.5 cm / 32.6 cm * 1000
-const MAP_COS_LAT = Math.cos((-24.95 * Math.PI) / 180);
-const MAP_THETA = (13.23 * Math.PI) / 180;
-const MAP_SCALE_X = 10000;
-const MAP_SCALE_Y = 13800; // Increases vertical spread so lower plots like 176 & 178 sit lower
+function applyScriptPlotFixes(
+  plotNum: number,
+  corners: GpsPoint[],
+): GpsPoint[] {
+  let fixed = [...corners];
+
+  // Fix 301 / 268 known typo from draw_kromdraai_map.py
+  if (plotNum === 301 || plotNum === 268) {
+    fixed = fixed.map((c) =>
+      Math.abs(c.lat - -24.934540140584566) < 1e-6 &&
+      Math.abs(c.lng - 27.884913323275146) < 1e-6
+        ? { lat: -24.936125, lng: 27.884913323275146 }
+        : c,
+    );
+  }
+
+  return orderPolygonGpsPoints(fixed);
+}
 
 function gpsToMapFraction(
   pt: GpsPoint,
   _bounds: typeof plotMapBounds,
 ): { xPct: number; yPct: number } {
-  const u = (pt.lng - MAP_REF_LON) * MAP_COS_LAT;
-  const v = pt.lat - MAP_REF_LAT;
-  const xr = u * Math.cos(MAP_THETA) - v * Math.sin(MAP_THETA);
-  const yr = -(u * Math.sin(MAP_THETA) + v * Math.cos(MAP_THETA));
-  const xSvg = MAP_REF_X + xr * MAP_SCALE_X;
-  const ySvg = MAP_REF_Y + yr * MAP_SCALE_Y;
+  const m = gpsToMeters(pt);
+  const { xSvg, ySvg } = metersToSvg(m.x, m.y);
   return {
     xPct: (xSvg / 1000) * 100,
     yPct: (ySvg / 750) * 100,
   };
+}
 }
 
 async function loadMapCoords(): Promise<Record<string, SheetPlotCoords>> {
@@ -678,12 +747,16 @@ async function loadMapCoords(): Promise<Record<string, SheetPlotCoords>> {
       parseLatLngPair(row["corner 3"] || ""),
       parseLatLngPair(row["corner 4"] || ""),
     ].filter((pt): pt is GpsPoint => pt !== null);
-    const corners = orderPolygonGpsPoints(rawCorners);
+   const orderedCorners = applyScriptPlotFixes(
+      Number.parseInt(plotMatch[1], 10),
+      rawCorners,
+    );
 
     const gate = parseLatLngPair(row["gate"] || "") || undefined;
-    if (corners.length === 0 && !gate) continue;
+    if (orderedCorners.length === 0 && !gate) continue;
 
-    const refPoints = corners.length > 0 ? corners : gate ? [gate] : [];
+    const refPoints =
+      orderedCorners.length > 0 ? orderedCorners : gate ? [gate] : [];
     const center: GpsPoint = {
       lat: refPoints.reduce((s, p) => s + p.lat, 0) / refPoints.length,
       lng: refPoints.reduce((s, p) => s + p.lng, 0) / refPoints.length,
@@ -691,7 +764,7 @@ async function loadMapCoords(): Promise<Record<string, SheetPlotCoords>> {
 
     out[plotKey] = {
       plotNumber: plotKey,
-      corners,
+      corners: orderedCorners,
       center,
       gate,
     };

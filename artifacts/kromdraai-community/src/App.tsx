@@ -560,7 +560,7 @@ const PLOT_SVG_POLYGONS: Record<string, string> = {
   "41": "410,575 432,575 432,596 410,596",
   "96": "298,505 322,505 322,525 298,525",
   "128": "445,402 468,402 468,422 445,422",
-  "178": "426,544 456,544 456,571 426,571",
+  "178": "426,569 456,569 456,595 426,595",
   "445": "775,282 802,282 802,304 775,304",
 };
 
@@ -631,7 +631,7 @@ const MAP_REF_Y = 15.34; // 0.5 cm / 32.6 cm * 1000
 const MAP_COS_LAT = Math.cos((-24.95 * Math.PI) / 180);
 const MAP_THETA = (13.23 * Math.PI) / 180;
 const MAP_SCALE_X = 10000;
-const MAP_SCALE_Y = 12800; // Increases vertical spread so lower plots like 176 & 178 sit lower
+const MAP_SCALE_Y = 11600; // Increases vertical spread so lower plots like 176 & 178 sit lower
 
 function gpsToMapFraction(
   pt: GpsPoint,

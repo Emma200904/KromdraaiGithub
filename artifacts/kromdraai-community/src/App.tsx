@@ -716,7 +716,7 @@ function gpsToMapFraction(
     yPct: (ySvg / 750) * 100,
   };
 }
-}
+
 
 async function loadMapCoords(): Promise<Record<string, SheetPlotCoords>> {
   const response = await fetch(MAP_COORDS_CSV_URL, {

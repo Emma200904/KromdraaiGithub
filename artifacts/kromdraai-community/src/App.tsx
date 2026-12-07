@@ -618,7 +618,6 @@ function metersToGps(x: number, y: number): GpsPoint {
   const lat = DRAW_LAT0 + y / 110850;
   return { lat, lng };
 }
-
 const MAP_ORIGIN_MX = -850;
 const MAP_ORIGIN_MY = 200;
 const MAP_ORIGIN_SX = 441;
@@ -629,7 +628,6 @@ const MAP_PX_PER_METER_Y = 0.105;
 function metersToSvg(mx: number, my: number): { xSvg: number; ySvg: number } {
   const dx = mx - MAP_ORIGIN_MX;
   const dy = my - MAP_ORIGIN_MY;
-  // Rotate by ~13 degrees to match the drawn grid orientation
   const cosT = Math.cos(DRAW_THETA);
   const sinT = Math.sin(DRAW_THETA);
   const rx = dx * cosT - dy * sinT;
@@ -637,20 +635,7 @@ function metersToSvg(mx: number, my: number): { xSvg: number; ySvg: number } {
 
   return {
     xSvg: MAP_ORIGIN_SX + rx * MAP_PX_PER_METER_X,
-    // In SVG, y increases downward, so negate ry
     ySvg: MAP_ORIGIN_SY - ry * MAP_PX_PER_METER_Y,
-  };
-}
-    // Smooth inverse-distance-squared weighting for local alignment
-    const w = 1 / Math.pow(distSq, 1.35);
-    weightSum += w;
-    sxSum += w * a.sx;
-    sySum += w * a.sy;
-  }
-
-  return {
-    xSvg: sxSum / weightSum,
-    ySvg: sySum / weightSum,
   };
 }
 

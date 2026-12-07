@@ -84,6 +84,9 @@ type FeedState = {
   error?: string;
 };
 
+const MAP_SVG_WIDTH = 1000;
+const MAP_SVG_HEIGHT = 714;
+
 const text = {
   en: {
     home: "Home",
@@ -333,37 +336,123 @@ const categoryFilters: Record<Exclude<FeedKey, "notices">, string[]> = {
   ],
 };
 
-const plotCategoryColors: Record<
-  string,
-  { fill: string; stroke: string; label: string }
-> = {
+type PlotPalette = { fill: string; stroke: string; label: string };
+
+const plotCategoryColors: Record<string, PlotPalette> = {
   "Restaurant / Bar": {
-    fill: "#d97706",
+    fill: "#d97706", // amber
     stroke: "#92400e",
     label: "Restaurant / Bar",
   },
   "Shops, Groceries & Gas": {
-    fill: "#e11d48",
+    fill: "#e11d48", // rose
     stroke: "#9f1239",
     label: "Shops & Gas",
   },
   "Farm & Agricultural": {
-    fill: "#2d6a4f",
+    fill: "#2d6a4f", // forest green
     stroke: "#1b4332",
     label: "Farm & Agri",
   },
   "Home & Maintenance": {
-    fill: "#2563eb",
+    fill: "#2563eb", // blue
     stroke: "#1e40af",
     label: "Home & Trades",
   },
   "Health & Pets": {
-    fill: "#0d9488",
+    fill: "#0d9488", // teal
     stroke: "#115e59",
     label: "Health & Pets",
   },
-  "Other Services": { fill: "#7c3aed", stroke: "#5b21b6", label: "Services" },
+  "Other Services": {
+    fill: "#7c3aed", // purple
+    stroke: "#5b21b6",
+    label: "Services",
+  },
 };
+
+const NAMED_COLOR_TO_PALETTE: Record<string, PlotPalette> = {
+  amber: plotCategoryColors["Restaurant / Bar"],
+  orange: plotCategoryColors["Restaurant / Bar"],
+  rose: plotCategoryColors["Shops, Groceries & Gas"],
+  red: plotCategoryColors["Shops, Groceries & Gas"],
+  green: plotCategoryColors["Farm & Agricultural"],
+  forest: plotCategoryColors["Farm & Agricultural"],
+  blue: plotCategoryColors["Home & Maintenance"],
+  teal: plotCategoryColors["Health & Pets"],
+  purple: plotCategoryColors["Other Services"],
+  violet: plotCategoryColors["Other Services"],
+};
+
+function darkenHex(hex: string, factor = 0.72): string {
+  const clean = hex.replace("#", "").trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((ch) => ch + ch)
+          .join("")
+      : clean.slice(0, 6);
+  if (!/^[0-9a-f]{6}$/i.test(full)) return "#1e293b";
+  const r = Math.max(0, Math.min(255, Math.round(parseInt(full.slice(0, 2), 16) * factor)));
+  const g = Math.max(0, Math.min(255, Math.round(parseInt(full.slice(2, 4), 16) * factor)));
+  const b = Math.max(0, Math.min(255, Math.round(parseInt(full.slice(4, 6), 16) * factor)));
+  return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+}
+
+function resolvePlotPalette(
+  rawColourOrCategory: string | undefined,
+  bizCategoryRaw: string,
+  fallbackLabel: string,
+): PlotPalette {
+  const candidates = [
+    String(rawColourOrCategory || "").trim(),
+    String(bizCategoryRaw || "").trim(),
+  ].filter(Boolean);
+
+  for (const candidate of candidates) {
+    // 1. Direct category match (raw or localized to English)
+    const localizedEn = localizeCategory(candidate, "en");
+    if (plotCategoryColors[candidate]) {
+      return plotCategoryColors[candidate];
+    }
+    if (plotCategoryColors[localizedEn]) {
+      return plotCategoryColors[localizedEn];
+    }
+
+    // 2. Category alias / keyword check
+    const matchedKey = Object.keys(plotCategoryColors).find((key) =>
+      categoryMatches(candidate, key),
+    );
+    if (matchedKey) {
+      return plotCategoryColors[matchedKey];
+    }
+
+    // 3. Hex color in Column G (Colour)
+    if (/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(candidate)) {
+      return {
+        fill: candidate,
+        stroke: darkenHex(candidate),
+        label: localizedEn || fallbackLabel,
+      };
+    }
+
+    // 4. Named color in Column G (Colour)
+    const lower = candidate.toLowerCase();
+    if (NAMED_COLOR_TO_PALETTE[lower]) {
+      return {
+        ...NAMED_COLOR_TO_PALETTE[lower],
+        label: localizedEn || NAMED_COLOR_TO_PALETTE[lower].label,
+      };
+    }
+  }
+
+  return {
+    fill: "#2d6a4f",
+    stroke: "#1b4332",
+    label: localizeCategory(bizCategoryRaw, "en") || fallbackLabel,
+  };
+}
 
 // Percentage coordinates (x%, y%) on the real Kromdraai Landbouhoewes plot map image
 const PLOT_IMAGE_COORDINATES: Record<string, { x: number; y: number }> = {
@@ -564,8 +653,8 @@ function getPolygonCenter(
   const avgX = pairs.reduce((sum, pt) => sum + pt.x, 0) / pairs.length;
   const avgY = pairs.reduce((sum, pt) => sum + pt.y, 0) / pairs.length;
   return {
-    xPct: (avgX / 1000) * 100,
-    yPct: (avgY / 750) * 100,
+    xPct: (avgX / MAP_SVG_WIDTH) * 100,
+    yPct: (avgY / MAP_SVG_HEIGHT) * 100,
   };
 }
 
@@ -583,7 +672,8 @@ type SheetPlotCoords = {
 
 const DRAW_LAT0 = -24.95;
 const DRAW_LON0 = 27.875;
-const DRAW_THETA = (13 * Math.PI) / 180;
+// 12.7° counter-clockwise to match Kromdraai_Map_Straight
+const DRAW_THETA = (12.7 * Math.PI) / 180;
 
 function gpsToMeters(pt: GpsPoint): { x: number; y: number } {
   const x =
@@ -595,27 +685,28 @@ function gpsToMeters(pt: GpsPoint): { x: number; y: number } {
 const MAP_ORIGIN_MX = -750;
 const MAP_ORIGIN_MY = 150;
 const MAP_ORIGIN_SX = 442;
-const MAP_ORIGIN_SY = 415;
+const MAP_ORIGIN_SY = 395;
 const MAP_PX_PER_METER_X = 0.088;
 const MAP_PX_PER_METER_Y = 0.088;
 
 function metersToSvg(mx: number, my: number): { xSvg: number; ySvg: number } {
   const dx = mx - MAP_ORIGIN_MX;
   const dy = my - MAP_ORIGIN_MY;
+  const cosT = Math.cos(DRAW_THETA);
+  const sinT = Math.sin(DRAW_THETA);
+  const rx = dx * cosT - dy * sinT;
+  const ry = dx * sinT + dy * cosT;
 
   return {
-    xSvg: MAP_ORIGIN_SX + dx * MAP_PX_PER_METER_X,
-    ySvg: MAP_ORIGIN_SY - dy * MAP_PX_PER_METER_Y,
+    xSvg: MAP_ORIGIN_SX + rx * MAP_PX_PER_METER_X,
+    ySvg: MAP_ORIGIN_SY - ry * MAP_PX_PER_METER_Y,
   };
 }
 
 function normalizeSheetColour(raw: string): string | undefined {
   const clean = String(raw || "").trim();
   if (!clean || clean.toUpperCase() === "N/A" || clean === "-") return undefined;
-  if (/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(clean)) return clean;
-  if (/^(rgb|hsl)a?\([^)]+\)$/i.test(clean)) return clean;
-  if (/^[a-zA-Z]{3,24}$/.test(clean)) return clean.toLowerCase();
-  return undefined;
+  return clean;
 }
 
 function parseLatLngPair(raw: string): GpsPoint | null {
@@ -675,8 +766,8 @@ function gpsToMapFraction(
   const m = gpsToMeters(pt);
   const { xSvg, ySvg } = metersToSvg(m.x, m.y);
   return {
-    xPct: (xSvg / 1000) * 100,
-    yPct: (ySvg / 750) * 100,
+    xPct: (xSvg / MAP_SVG_WIDTH) * 100,
+    yPct: (ySvg / MAP_SVG_HEIGHT) * 100,
   };
 }
 
@@ -719,6 +810,7 @@ async function loadMapCoords(): Promise<Record<string, SheetPlotCoords>> {
     const colour = normalizeSheetColour(
       row["colour"] ||
         row["color"] ||
+        row["category"] ||
         row["plot colour"] ||
         row["plot color"] ||
         "",
@@ -1191,8 +1283,8 @@ function AppContent() {
       Math.max(0, (clientY - rect.top) / rect.height),
     );
     if (pickMode) {
-      const svgX = Math.round(xFraction * 1000);
-      const svgY = Math.round(yFraction * 714);
+      const svgX = Math.round(xFraction * MAP_SVG_WIDTH);
+      const svgY = Math.round(yFraction * MAP_SVG_HEIGHT);
       setPickedCorners((prev) => [...prev, { x: svgX, y: svgY }]);
       return;
     }
@@ -2214,12 +2306,6 @@ function AppContent() {
 
     const plottedBusinesses = bizList.map((biz, idx) => {
       const rawCat = pickField(biz, ["Kategorie / Category", "Category"]);
-      const cat = localizeCategory(rawCat, "en");
-      const basePalette = plotCategoryColors[cat] || {
-        fill: "#475569",
-        stroke: "#1e293b",
-        label: cat || t.businesses,
-      };
       const plotRaw = pickField(biz, [
         "Plotnommer / Plot Number",
         "Plot Number",
@@ -2227,13 +2313,11 @@ function AppContent() {
       const plotNum = parsePlotNumber(plotRaw);
       const sheetPlot =
         plotNum !== null ? mapCoords[String(plotNum)] : undefined;
-      const palette = sheetPlot?.colour
-        ? {
-            fill: sheetPlot.colour,
-            stroke: sheetPlot.colour,
-            label: basePalette.label,
-          }
-        : basePalette;
+      const palette = resolvePlotPalette(
+        sheetPlot?.colour,
+        rawCat,
+        t.businesses,
+      );
       return { biz, idx, plotNum, palette };
     });
 
@@ -2692,7 +2776,7 @@ function AppContent() {
               />
 
               <svg
-                viewBox="0 0 1000 750"
+                viewBox={`0 0 ${MAP_SVG_WIDTH} ${MAP_SVG_HEIGHT}`}
                 style={{
                   position: "absolute",
                   inset: 0,
@@ -2712,7 +2796,7 @@ function AppContent() {
                       ? sheetPlot.corners
                           .map((c) => {
                             const f = gpsToMapFraction(c, bounds);
-                            return `${((f.xPct / 100) * 1000).toFixed(1)},${((f.yPct / 100) * 750).toFixed(1)}`;
+                            return `${((f.xPct / 100) * MAP_SVG_WIDTH).toFixed(1)},${((f.yPct / 100) * MAP_SVG_HEIGHT).toFixed(1)}`;
                           })
                           .join(" ")
                       : null;
@@ -2766,8 +2850,8 @@ function AppContent() {
                     );
                     return (
                       <circle
-                        cx={(gf.xPct / 100) * 1000}
-                        cy={(gf.yPct / 100) * 750}
+                        cx={(gf.xPct / 100) * MAP_SVG_WIDTH}
+                        cy={(gf.yPct / 100) * MAP_SVG_HEIGHT}
                         r={6}
                         fill="#2563eb"
                         stroke="#ffffff"

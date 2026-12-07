@@ -631,7 +631,7 @@ const MAP_REF_Y = 15.34; // 0.5 cm / 32.6 cm * 1000
 const MAP_COS_LAT = Math.cos((-24.95 * Math.PI) / 180);
 const MAP_THETA = (13.23 * Math.PI) / 180;
 const MAP_SCALE_X = 10000;
-const MAP_SCALE_Y = 11600; // Increases vertical spread so lower plots like 176 & 178 sit lower
+const MAP_SCALE_Y = 13800; // Increases vertical spread so lower plots like 176 & 178 sit lower
 
 function gpsToMapFraction(
   pt: GpsPoint,

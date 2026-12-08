@@ -3126,12 +3126,18 @@ function AppContent() {
   return (
     <div className="app-shell">
       {renderHeader()}
-      <main className="main-wrap">{activeSection}</main>
+      <main
+        className="main-wrap"
+        style={{ paddingBottom: "calc(96px + env(safe-area-inset-bottom, 0px))" }}
+      >
+        {activeSection}
+      </main>
       <nav
         className="mobile-nav"
         aria-label={lang === "en" ? "Main navigation" : "Hoofnavigasie"}
         style={{
           gridTemplateColumns: "repeat(6, minmax(0, 1fr))",
+          paddingBottom: "calc(28px + env(safe-area-inset-bottom, 0px))",
         }}
       >
         {navItems.map(({ key, icon: Icon }) => (

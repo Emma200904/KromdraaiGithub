@@ -95,8 +95,10 @@ const TYPED_PLOT_POLYGONS = PLOT_POLYGONS as Record<string, PlotPolygonRecord>;
 const viewBoxParts = MAP_VIEWBOX.trim()
   .split(/\s+/)
   .map(Number);
-const MAP_SVG_WIDTH = viewBoxParts[2] && Number.isFinite(viewBoxParts[2]) ? viewBoxParts[2] : 1000;
-const MAP_SVG_HEIGHT = viewBoxParts[3] && Number.isFinite(viewBoxParts[3]) ? viewBoxParts[3] : 801.42;
+const MAP_SVG_WIDTH =
+  viewBoxParts[2] && Number.isFinite(viewBoxParts[2]) ? viewBoxParts[2] : 1000;
+const MAP_SVG_HEIGHT =
+  viewBoxParts[3] && Number.isFinite(viewBoxParts[3]) ? viewBoxParts[3] : 801.42;
 
 const text = {
   en: {
@@ -382,6 +384,15 @@ const plotCategoryColors: Record<string, PlotPalette> = {
   },
 };
 
+const HEX_TO_CANONICAL_CATEGORY: Record<string, string> = {
+  "#d97706": "Restaurant / Bar",
+  "#e11d48": "Shops, Groceries & Gas",
+  "#2d6a4f": "Farm & Agricultural",
+  "#2563eb": "Home & Maintenance",
+  "#0d9488": "Health & Pets",
+  "#7c3aed": "Other Services",
+};
+
 const NAMED_COLOR_TO_PALETTE: Record<string, PlotPalette> = {
   amber: plotCategoryColors["Restaurant / Bar"],
   orange: plotCategoryColors["Restaurant / Bar"],
@@ -395,6 +406,16 @@ const NAMED_COLOR_TO_PALETTE: Record<string, PlotPalette> = {
   violet: plotCategoryColors["Other Services"],
 };
 
+function resolveCanonicalCategory(raw: string): string {
+  const clean = String(raw || "").trim();
+  if (!clean) return "";
+  const lower = clean.toLowerCase();
+  if (HEX_TO_CANONICAL_CATEGORY[lower]) {
+    return HEX_TO_CANONICAL_CATEGORY[lower];
+  }
+  return clean;
+}
+
 function darkenHex(hex: string, factor = 0.72): string {
   const clean = hex.replace("#", "").trim();
   const full =
@@ -405,9 +426,18 @@ function darkenHex(hex: string, factor = 0.72): string {
           .join("")
       : clean.slice(0, 6);
   if (!/^[0-9a-f]{6}$/i.test(full)) return "#1e293b";
-  const r = Math.max(0, Math.min(255, Math.round(parseInt(full.slice(0, 2), 16) * factor)));
-  const g = Math.max(0, Math.min(255, Math.round(parseInt(full.slice(2, 4), 16) * factor)));
-  const b = Math.max(0, Math.min(255, Math.round(parseInt(full.slice(4, 6), 16) * factor)));
+  const r = Math.max(
+    0,
+    Math.min(255, Math.round(parseInt(full.slice(0, 2), 16) * factor)),
+  );
+  const g = Math.max(
+    0,
+    Math.min(255, Math.round(parseInt(full.slice(2, 4), 16) * factor)),
+  );
+  const b = Math.max(
+    0,
+    Math.min(255, Math.round(parseInt(full.slice(4, 6), 16) * factor)),
+  );
   return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
 }
 
@@ -417,6 +447,8 @@ function resolvePlotPalette(
   fallbackLabel: string,
 ): PlotPalette {
   const candidates = [
+    resolveCanonicalCategory(rawColourOrCategory || ""),
+    resolveCanonicalCategory(bizCategoryRaw || ""),
     String(rawColourOrCategory || "").trim(),
     String(bizCategoryRaw || "").trim(),
   ].filter(Boolean);
@@ -431,7 +463,7 @@ function resolvePlotPalette(
     }
 
     const matchedKey = Object.keys(plotCategoryColors).find((key) =>
-      categoryMatches(candidate, key),
+      matchesCategoryFilter(candidate, key, "en"),
     );
     if (matchedKey) {
       return plotCategoryColors[matchedKey];
@@ -457,7 +489,9 @@ function resolvePlotPalette(
   return {
     fill: "#2d6a4f",
     stroke: "#1b4332",
-    label: localizeCategory(bizCategoryRaw, "en") || fallbackLabel,
+    label:
+      localizeCategory(resolveCanonicalCategory(bizCategoryRaw), "en") ||
+      fallbackLabel,
   };
 }
 
@@ -548,22 +582,96 @@ function localizedDateTime(row: Row, lang: Lang) {
     .replace(/ Ongoing notice /gi, "Deurlopende kennisgewing");
 }
 
+function normalizeCategoryToken(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[/,|;+]+/g, " ")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function splitMultiCategories(raw: string): string[] {
   const clean = String(raw || "").trim();
   if (!clean) return [];
   return clean
     .split(/[,;|]+|\s+\+\s+/)
-    .map((part) => part.trim())
+    .map((part) => resolveCanonicalCategory(part.trim()))
     .filter(Boolean);
 }
 
+function matchesCategoryFilter(
+  rawCategory: string,
+  selectedFilter: string,
+  lang: Lang,
+): boolean {
+  if (!selectedFilter || selectedFilter === "All") return true;
+  if (!rawCategory.trim()) return false;
+
+  const targetEn = localizeCategory(selectedFilter, "en");
+  const targetAf = localizeCategory(selectedFilter, "af");
+
+  const resolvedRaw = resolveCanonicalCategory(rawCategory);
+  const candidates = [
+    resolvedRaw,
+    rawCategory,
+    ...splitMultiCategories(rawCategory),
+    ...resolvedRaw.split("/").map((p) => p.trim()),
+  ].filter(Boolean);
+
+  for (const cand of candidates) {
+    const resolvedCand = resolveCanonicalCategory(cand);
+    const candEn = localizeCategory(resolvedCand, "en");
+    const candAf = localizeCategory(resolvedCand, "af");
+
+    if (
+      categoryMatches(resolvedCand, selectedFilter) ||
+      categoryMatches(resolvedCand, targetEn) ||
+      categoryMatches(candEn, targetEn) ||
+      resolvedCand.toLowerCase() === selectedFilter.toLowerCase() ||
+      candEn.toLowerCase() === targetEn.toLowerCase() ||
+      candAf.toLowerCase() === targetAf.toLowerCase() ||
+      resolvedCand.toLowerCase() ===
+        (lang === "af" ? targetAf : targetEn).toLowerCase()
+    ) {
+      return true;
+    }
+
+    const normCand = normalizeCategoryToken(candEn || resolvedCand);
+    const normTarget = normalizeCategoryToken(targetEn || selectedFilter);
+    if (
+      normCand &&
+      normTarget &&
+      (normCand === normTarget ||
+        normCand.includes(normTarget) ||
+        normTarget.includes(normCand))
+    ) {
+      return true;
+    }
+
+    if (normTarget.includes("restaurant") || normTarget.includes("bar")) {
+      if (
+        /\b(restaurant|restaurants|bar|bars|pub|pubs|kroeg|eetplek|cafe|bistro|grill|diner|food|kos)\b/.test(
+          normCand,
+        )
+      ) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 function categoryName(value: unknown, lang: Lang) {
-  const clean =
+  const clean = resolveCanonicalCategory(
     typeof value === "string"
       ? value.trim()
       : value
         ? String(value).trim()
-        : "";
+        : "",
+  );
   return localizeCategory(clean, lang);
 }
 
@@ -645,7 +753,6 @@ type SheetPlotCoords = {
 
 const DRAW_LAT0 = -24.95;
 const DRAW_LON0 = 27.875;
-// 12.7° counter-clockwise to match Kromdraai_Map_Straight
 const DRAW_THETA = (12.7 * Math.PI) / 180;
 
 function gpsToMeters(pt: GpsPoint): { x: number; y: number } {
@@ -1052,8 +1159,6 @@ function AppContent() {
   const visibleRows = (kind: Exclude<FeedKey, "notices">) => {
     const term = query.trim().toLocaleLowerCase();
     const filter = section === "home" && term ? "All" : filters[kind];
-    const normalizedFilter =
-      filter && filter !== "All" ? localizeCategory(filter, "en") : "All";
 
     const filtered = feeds[kind].rows.filter((row) => {
       if (kind === "businesses" && !isVisibleBusiness(row)) return false;
@@ -1068,25 +1173,13 @@ function AppContent() {
               "Kategorie / Category",
               "Category",
             ])
-          : pickField(row, ["Kategorie / Category", "Category"]);
+          : pickField(row, [
+              "Kategorie / Category",
+              "Category",
+              "Kategorie",
+            ]);
 
-      const multiParts = splitMultiCategories(category);
-      const slashParts = category
-        .split("/")
-        .map((part) => part.trim())
-        .filter(Boolean);
-      const allParts = [...new Set([...multiParts, ...slashParts])];
-
-      const normalizedRowCat = category ? localizeCategory(category, "en") : "";
-      const matchesFilter =
-        normalizedFilter === "All" ||
-        normalizedRowCat === normalizedFilter ||
-        categoryMatches(category, filter) ||
-        allParts.some(
-          (part) =>
-            localizeCategory(part, "en") === normalizedFilter ||
-            categoryMatches(part, filter),
-        );
+      const matchesFilter = matchesCategoryFilter(category, filter, lang);
 
       if (kind === "marketplace" && !isActiveMarketplaceListing(row))
         return false;
@@ -1164,23 +1257,23 @@ function AppContent() {
     let pinXPct: number;
     let pinYPct: number;
 
-    if (sheetPlot) {
+    if (polyCenter) {
+      const gps = interpolatePlotCoordinates(
+        polyCenter.xPct / 100,
+        polyCenter.yPct / 100,
+        bounds,
+      );
+      lat = sheetPlot?.gate?.lat ?? gps.lat;
+      lng = sheetPlot?.gate?.lng ?? gps.lng;
+      pinXPct = polyCenter.xPct;
+      pinYPct = polyCenter.yPct;
+    } else if (sheetPlot) {
       const navTarget = sheetPlot.gate || sheetPlot.center;
       lat = navTarget.lat;
       lng = navTarget.lng;
       const pinPos = gpsToMapFraction(sheetPlot.center, bounds);
       pinXPct = pinPos.xPct;
       pinYPct = pinPos.yPct;
-    } else if (polyCenter) {
-      const gps = interpolatePlotCoordinates(
-        polyCenter.xPct / 100,
-        polyCenter.yPct / 100,
-        bounds,
-      );
-      lat = gps.lat;
-      lng = gps.lng;
-      pinXPct = polyCenter.xPct;
-      pinYPct = polyCenter.yPct;
     } else {
       const gps = interpolatePlotCoordinates(0.5, 0.5, bounds);
       lat = gps.lat;
@@ -2288,7 +2381,7 @@ function AppContent() {
         rawCat,
         t.businesses,
       );
-      return { biz, idx, plotRaw, plotNum, polyMatch, palette };
+      return { biz, idx, plotRaw, plotNum, polyMatch, sheetPlot, palette };
     });
 
     const pinnedBusinesses = bizList.filter((row) =>
@@ -2734,7 +2827,7 @@ function AppContent() {
               }}
             >
               <img
-                src={plotMapPath || "/kromdraai-plot-map.jpg"}
+                src={plotMapPath || "/kromdraai-plot-map.svg"}
                 alt={t.agriculturalArea}
                 draggable={false}
                 style={{
@@ -2760,12 +2853,10 @@ function AppContent() {
                 aria-label="Color-coded business plots"
               >
                 {plottedBusinesses.map(
-                  ({ biz, idx, plotNum, polyMatch, palette }) => {
+                  ({ biz, idx, plotNum, polyMatch, sheetPlot, palette }) => {
                     const bounds = KROMDRAAI_MAP_BOUNDS || plotMapBounds;
-                    const sheetPlot =
-                      plotNum !== null ? mapCoords[String(plotNum)] : undefined;
                     const sheetPoints =
-                      sheetPlot && sheetPlot.corners.length >= 3
+                      !polyMatch && sheetPlot && sheetPlot.corners.length >= 3
                         ? sheetPlot.corners
                             .map((c) => {
                               const f = gpsToMapFraction(c, bounds);
@@ -2773,11 +2864,12 @@ function AppContent() {
                             })
                             .join(" ")
                         : null;
-                    const points = sheetPoints || polyMatch?.entry.points;
+                    const points = polyMatch?.entry.points || sheetPoints;
                     if (!points) return null;
 
                     const labelPos = polyMatch?.entry.label;
-                    const displayPlotLabel = polyMatch?.key || (plotNum ? String(plotNum) : "");
+                    const displayPlotLabel =
+                      polyMatch?.key || (plotNum ? String(plotNum) : "");
                     const bizTitle = pickField(biz, [
                       "Besigheidsnaam / Business Name",
                       "Business Name",
@@ -2808,7 +2900,9 @@ function AppContent() {
                       >
                         <title>
                           {bizTitle}
-                          {displayPlotLabel ? ` (${t.plot} ${displayPlotLabel})` : ""}
+                          {displayPlotLabel
+                            ? ` (${t.plot} ${displayPlotLabel})`
+                            : ""}
                         </title>
                         <polygon
                           points={points}

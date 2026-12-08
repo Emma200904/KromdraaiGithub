@@ -51,6 +51,7 @@ import {
   showWhatsAppSections,
   whatsappGroups,
 } from "@/data/config";
+import { MAP_VIEWBOX, PLOT_POLYGONS } from "@/data/Kromdraai_plot_polygons";
 import {
   type CommunityRow,
   type FeedKey,
@@ -84,8 +85,18 @@ type FeedState = {
   error?: string;
 };
 
-const MAP_SVG_WIDTH = 1000;
-const MAP_SVG_HEIGHT = 714;
+type PlotPolygonRecord = {
+  points: string;
+  label: readonly [number, number] | [number, number];
+};
+
+const TYPED_PLOT_POLYGONS = PLOT_POLYGONS as Record<string, PlotPolygonRecord>;
+
+const viewBoxParts = MAP_VIEWBOX.trim()
+  .split(/\s+/)
+  .map(Number);
+const MAP_SVG_WIDTH = viewBoxParts[2] && Number.isFinite(viewBoxParts[2]) ? viewBoxParts[2] : 1000;
+const MAP_SVG_HEIGHT = viewBoxParts[3] && Number.isFinite(viewBoxParts[3]) ? viewBoxParts[3] : 801.42;
 
 const text = {
   en: {
@@ -340,32 +351,32 @@ type PlotPalette = { fill: string; stroke: string; label: string };
 
 const plotCategoryColors: Record<string, PlotPalette> = {
   "Restaurant / Bar": {
-    fill: "#d97706", // amber
+    fill: "#d97706",
     stroke: "#92400e",
     label: "Restaurant / Bar",
   },
   "Shops, Groceries & Gas": {
-    fill: "#e11d48", // rose
+    fill: "#e11d48",
     stroke: "#9f1239",
     label: "Shops & Gas",
   },
   "Farm & Agricultural": {
-    fill: "#2d6a4f", // forest green
+    fill: "#2d6a4f",
     stroke: "#1b4332",
     label: "Farm & Agri",
   },
   "Home & Maintenance": {
-    fill: "#2563eb", // blue
+    fill: "#2563eb",
     stroke: "#1e40af",
     label: "Home & Trades",
   },
   "Health & Pets": {
-    fill: "#0d9488", // teal
+    fill: "#0d9488",
     stroke: "#115e59",
     label: "Health & Pets",
   },
   "Other Services": {
-    fill: "#7c3aed", // purple
+    fill: "#7c3aed",
     stroke: "#5b21b6",
     label: "Services",
   },
@@ -411,7 +422,6 @@ function resolvePlotPalette(
   ].filter(Boolean);
 
   for (const candidate of candidates) {
-    // 1. Direct category match (raw or localized to English)
     const localizedEn = localizeCategory(candidate, "en");
     if (plotCategoryColors[candidate]) {
       return plotCategoryColors[candidate];
@@ -420,7 +430,6 @@ function resolvePlotPalette(
       return plotCategoryColors[localizedEn];
     }
 
-    // 2. Category alias / keyword check
     const matchedKey = Object.keys(plotCategoryColors).find((key) =>
       categoryMatches(candidate, key),
     );
@@ -428,7 +437,6 @@ function resolvePlotPalette(
       return plotCategoryColors[matchedKey];
     }
 
-    // 3. Hex color in Column G (Colour)
     if (/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(candidate)) {
       return {
         fill: candidate,
@@ -437,7 +445,6 @@ function resolvePlotPalette(
       };
     }
 
-    // 4. Named color in Column G (Colour)
     const lower = candidate.toLowerCase();
     if (NAMED_COLOR_TO_PALETTE[lower]) {
       return {
@@ -454,16 +461,6 @@ function resolvePlotPalette(
   };
 }
 
-// Percentage coordinates (x%, y%) on the real Kromdraai Landbouhoewes plot map image
-const PLOT_IMAGE_COORDINATES: Record<string, { x: number; y: number }> = {
-  "41": { x: 42.0, y: 81.8 },
-  "96": { x: 31.0, y: 71.8 },
-  "128": { x: 46.1, y: 57.6 },
-  "178": { x: 43.6, y: 56.0 },
-  "349": { x: 58.5, y: 66.5 },
-  "445": { x: 79.0, y: 41.3 },
-};
-
 const samples: Record<FeedKey, Row[]> = {
   businesses: [],
   marketplace: [],
@@ -471,7 +468,6 @@ const samples: Record<FeedKey, Row[]> = {
   notices: [],
 };
 
-// Notices placed immediately after Home and before Businesses
 const navItems: { key: Section; icon: typeof Home }[] = [
   { key: "home", icon: Home },
   { key: "notices", icon: BellRing },
@@ -579,66 +575,36 @@ function parsePlotNumber(raw: unknown): number | null {
   return match ? Number.parseInt(match[1], 10) : null;
 }
 
-function plotPercentageOnMap(
-  plotNum: number | null,
-  index: number,
-): { x: number; y: number } {
-  if (plotNum !== null) {
-    const exact = PLOT_IMAGE_COORDINATES[String(plotNum)];
-    if (exact) return exact;
+function findPlotPolygonEntry(
+  rawPlot: string | number | null | undefined,
+): { key: string; entry: PlotPolygonRecord } | null {
+  if (rawPlot === undefined || rawPlot === null) return null;
+  const cleaned = String(rawPlot).replace(/^plot\s*/i, "").trim();
+  if (!cleaned) return null;
 
-    if (plotNum >= 400) {
-      const offset = plotNum - 400;
-      const col = offset % 4;
-      const row = Math.floor(offset / 4) % 14;
-      return {
-        x: Math.min(92, 68 + col * 5.2),
-        y: Math.min(90, 14 + row * 5.2),
-      };
+  if (TYPED_PLOT_POLYGONS[cleaned]) {
+    return { key: cleaned, entry: TYPED_PLOT_POLYGONS[cleaned] };
+  }
+
+  const num = cleaned.match(/\d+/)?.[0];
+  if (num) {
+    if (TYPED_PLOT_POLYGONS[num]) {
+      return { key: num, entry: TYPED_PLOT_POLYGONS[num] };
     }
-
-    if (plotNum >= 320 && plotNum <= 399) {
-      const offset = plotNum - 320;
-      const col = offset % 3;
-      const row = Math.floor(offset / 3) % 24;
-      return {
-        x: 54 + col * 4.3,
-        y: Math.min(90, 12 + row * 3.1),
-      };
-    }
-
-    if (plotNum >= 1 && plotNum < 320) {
-      const col = plotNum % 9;
-      const band = Math.floor(plotNum / 18);
-      return {
-        x: 10 + col * 4.5,
-        y: Math.min(88, Math.max(12, 82 - band * 4.1)),
-      };
+    for (const [key, entry] of Object.entries(TYPED_PLOT_POLYGONS)) {
+      const parts = key.split("/").map((p) => p.trim());
+      if (parts.includes(num)) {
+        return { key, entry };
+      }
     }
   }
 
-  return {
-    x: 20 + (index % 7) * 6.5,
-    y: 25 + ((index * 3) % 10) * 5.2,
-  };
-}
-
-// Exact SVG polygon coordinates on viewBox="0 0 1000 714" for traced Kromdraai plots.
-const PLOT_SVG_POLYGONS: Record<string, string> = {
-  "41": "410,575 432,575 432,596 410,596",
-  "96": "298,505 322,505 322,525 298,525",
-  "128": "445,402 468,402 468,422 445,422",
-  "178": "426,569 456,569 456,595 426,595",
-  "445": "775,282 802,282 802,304 775,304",
-};
-
-function getMappedPolygonPoints(plotNum: number | null): string | null {
-  if (plotNum === null) return null;
-  return PLOT_SVG_POLYGONS[String(plotNum)] || null;
+  return null;
 }
 
 function getPolygonCenter(
   points: string,
+  fallbackLabel?: readonly [number, number] | [number, number],
 ): { xPct: number; yPct: number } | null {
   const pairs = points
     .trim()
@@ -649,7 +615,14 @@ function getPolygonCenter(
     })
     .filter((pt) => Number.isFinite(pt.x) && Number.isFinite(pt.y));
 
-  if (!pairs.length) return null;
+  if (!pairs.length) {
+    if (!fallbackLabel) return null;
+    return {
+      xPct: (fallbackLabel[0] / MAP_SVG_WIDTH) * 100,
+      yPct: (fallbackLabel[1] / MAP_SVG_HEIGHT) * 100,
+    };
+  }
+
   const avgX = pairs.reduce((sum, pt) => sum + pt.x, 0) / pairs.length;
   const avgY = pairs.reduce((sum, pt) => sum + pt.y, 0) / pairs.length;
   return {
@@ -746,7 +719,6 @@ function applyScriptPlotFixes(
 ): GpsPoint[] {
   let fixed = [...corners];
 
-  // Fix 301 / 268 known typo from draw_kromdraai_map.py
   if (plotNum === 301 || plotNum === 268) {
     fixed = fixed.map((c) =>
       Math.abs(c.lat - -24.934540140584566) < 1e-6 &&
@@ -1182,8 +1154,10 @@ function AppContent() {
 
     const bounds = KROMDRAAI_MAP_BOUNDS || plotMapBounds;
     const sheetPlot = mapCoords[plotKey];
-    const polygonStr = getMappedPolygonPoints(plotNum);
-    const svgCenter = polygonStr ? getPolygonCenter(polygonStr) : null;
+    const polyMatch = findPlotPolygonEntry(plotKey);
+    const polyCenter = polyMatch
+      ? getPolygonCenter(polyMatch.entry.points, polyMatch.entry.label)
+      : null;
 
     let lat: number | undefined;
     let lng: number | undefined;
@@ -1197,27 +1171,22 @@ function AppContent() {
       const pinPos = gpsToMapFraction(sheetPlot.center, bounds);
       pinXPct = pinPos.xPct;
       pinYPct = pinPos.yPct;
-    } else if (svgCenter) {
+    } else if (polyCenter) {
       const gps = interpolatePlotCoordinates(
-        svgCenter.xPct / 100,
-        svgCenter.yPct / 100,
+        polyCenter.xPct / 100,
+        polyCenter.yPct / 100,
         bounds,
       );
       lat = gps.lat;
       lng = gps.lng;
-      pinXPct = svgCenter.xPct;
-      pinYPct = svgCenter.yPct;
+      pinXPct = polyCenter.xPct;
+      pinYPct = polyCenter.yPct;
     } else {
-      const approx = plotPercentageOnMap(plotNum, plotNum);
-      const gps = interpolatePlotCoordinates(
-        approx.x / 100,
-        approx.y / 100,
-        bounds,
-      );
+      const gps = interpolatePlotCoordinates(0.5, 0.5, bounds);
       lat = gps.lat;
       lng = gps.lng;
-      pinXPct = approx.x;
-      pinYPct = approx.y;
+      pinXPct = 50;
+      pinYPct = 50;
     }
 
     const mapsUrl =
@@ -1231,7 +1200,7 @@ function AppContent() {
 
     setSelectedPlotBiz(null);
     setSearchedPlot({
-      plotNumber: plotKey,
+      plotNumber: polyMatch ? polyMatch.key : plotKey,
       biz: matchingBiz,
       xPct: pinXPct,
       yPct: pinYPct,
@@ -1283,8 +1252,8 @@ function AppContent() {
       Math.max(0, (clientY - rect.top) / rect.height),
     );
     if (pickMode) {
-      const svgX = Math.round(xFraction * MAP_SVG_WIDTH);
-      const svgY = Math.round(yFraction * MAP_SVG_HEIGHT);
+      const svgX = Number((xFraction * MAP_SVG_WIDTH).toFixed(1));
+      const svgY = Number((yFraction * MAP_SVG_HEIGHT).toFixed(1));
       setPickedCorners((prev) => [...prev, { x: svgX, y: svgY }]);
       return;
     }
@@ -2311,6 +2280,7 @@ function AppContent() {
         "Plot Number",
       ]);
       const plotNum = parsePlotNumber(plotRaw);
+      const polyMatch = findPlotPolygonEntry(plotRaw);
       const sheetPlot =
         plotNum !== null ? mapCoords[String(plotNum)] : undefined;
       const palette = resolvePlotPalette(
@@ -2318,7 +2288,7 @@ function AppContent() {
         rawCat,
         t.businesses,
       );
-      return { biz, idx, plotNum, palette };
+      return { biz, idx, plotRaw, plotNum, polyMatch, palette };
     });
 
     const pinnedBusinesses = bizList.filter((row) =>
@@ -2757,6 +2727,7 @@ function AppContent() {
               style={{
                 position: "relative",
                 width: "100%",
+                aspectRatio: `${MAP_SVG_WIDTH} / ${MAP_SVG_HEIGHT}`,
                 transform: `translate(${mapView.x}px, ${mapView.y}px) scale(${mapView.scale})`,
                 transformOrigin: "center center",
                 userSelect: "none",
@@ -2768,7 +2739,8 @@ function AppContent() {
                 draggable={false}
                 style={{
                   width: "100%",
-                  height: "auto",
+                  height: "100%",
+                  objectFit: "fill",
                   display: "block",
                   borderRadius: "10px",
                 }}
@@ -2776,7 +2748,7 @@ function AppContent() {
               />
 
               <svg
-                viewBox={`0 0 ${MAP_SVG_WIDTH} ${MAP_SVG_HEIGHT}`}
+                viewBox={MAP_VIEWBOX}
                 style={{
                   position: "absolute",
                   inset: 0,
@@ -2787,59 +2759,82 @@ function AppContent() {
                 }}
                 aria-label="Color-coded business plots"
               >
-                {plottedBusinesses.map(({ biz, idx, plotNum, palette }) => {
-                  const bounds = KROMDRAAI_MAP_BOUNDS || plotMapBounds;
-                  const sheetPlot =
-                    plotNum !== null ? mapCoords[String(plotNum)] : undefined;
-                  const sheetPoints =
-                    sheetPlot && sheetPlot.corners.length >= 3
-                      ? sheetPlot.corners
-                          .map((c) => {
-                            const f = gpsToMapFraction(c, bounds);
-                            return `${((f.xPct / 100) * MAP_SVG_WIDTH).toFixed(1)},${((f.yPct / 100) * MAP_SVG_HEIGHT).toFixed(1)}`;
-                          })
-                          .join(" ")
-                      : null;
-                  const points = sheetPoints || getMappedPolygonPoints(plotNum);
-                  if (!points) return null;
-                  const bizTitle = pickField(biz, [
-                    "Besigheidsnaam / Business Name",
-                    "Business Name",
-                  ]);
-                  const isSelected =
-                    selectedPlotBiz?.biz === biz ||
-                    (searchedPlot?.plotNumber !== undefined &&
-                      String(plotNum) === searchedPlot.plotNumber);
-                  return (
-                    <polygon
-                      key={String(biz._id || idx)}
-                      points={points}
-                      data-plot-marker="true"
-                      fill={palette.fill}
-                      fillOpacity={isSelected ? 0.55 : 0.35}
-                      stroke={isSelected ? "#111827" : palette.stroke}
-                      strokeWidth={isSelected ? 3.5 : 2}
-                      style={{ cursor: "pointer" }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const center = getPolygonCenter(points);
-                        if (center) {
-                          setSearchedPlot(null);
-                          setSelectedPlotBiz({
-                            biz,
-                            x: center.xPct,
-                            y: center.yPct,
-                          });
-                        }
-                      }}
-                    >
-                      <title>
-                        {bizTitle}
-                        {plotNum ? ` (${t.plot} ${plotNum})` : ""}
-                      </title>
-                    </polygon>
-                  );
-                })}
+                {plottedBusinesses.map(
+                  ({ biz, idx, plotNum, polyMatch, palette }) => {
+                    const bounds = KROMDRAAI_MAP_BOUNDS || plotMapBounds;
+                    const sheetPlot =
+                      plotNum !== null ? mapCoords[String(plotNum)] : undefined;
+                    const sheetPoints =
+                      sheetPlot && sheetPlot.corners.length >= 3
+                        ? sheetPlot.corners
+                            .map((c) => {
+                              const f = gpsToMapFraction(c, bounds);
+                              return `${((f.xPct / 100) * MAP_SVG_WIDTH).toFixed(1)},${((f.yPct / 100) * MAP_SVG_HEIGHT).toFixed(1)}`;
+                            })
+                            .join(" ")
+                        : null;
+                    const points = sheetPoints || polyMatch?.entry.points;
+                    if (!points) return null;
+
+                    const labelPos = polyMatch?.entry.label;
+                    const displayPlotLabel = polyMatch?.key || (plotNum ? String(plotNum) : "");
+                    const bizTitle = pickField(biz, [
+                      "Besigheidsnaam / Business Name",
+                      "Business Name",
+                    ]);
+                    const isSelected =
+                      selectedPlotBiz?.biz === biz ||
+                      (searchedPlot?.plotNumber !== undefined &&
+                        (String(plotNum) === searchedPlot.plotNumber ||
+                          polyMatch?.key === searchedPlot.plotNumber));
+
+                    return (
+                      <g
+                        key={String(biz._id || idx)}
+                        data-plot-marker="true"
+                        style={{ cursor: "pointer" }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const center = getPolygonCenter(points, labelPos);
+                          if (center) {
+                            setSearchedPlot(null);
+                            setSelectedPlotBiz({
+                              biz,
+                              x: center.xPct,
+                              y: center.yPct,
+                            });
+                          }
+                        }}
+                      >
+                        <title>
+                          {bizTitle}
+                          {displayPlotLabel ? ` (${t.plot} ${displayPlotLabel})` : ""}
+                        </title>
+                        <polygon
+                          points={points}
+                          fill={palette.fill}
+                          fillOpacity={isSelected ? 0.62 : 0.38}
+                          stroke={isSelected ? "#111827" : palette.stroke}
+                          strokeWidth={isSelected ? 2.4 : 1.3}
+                        />
+                        {labelPos && displayPlotLabel && (
+                          <text
+                            x={labelPos[0]}
+                            y={labelPos[1]}
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fontSize="6.5"
+                            fontWeight="700"
+                            fill="#111827"
+                            style={{ pointerEvents: "none", userSelect: "none" }}
+                          >
+                            {displayPlotLabel}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  },
+                )}
                 {searchedPlot &&
                   mapCoords[searchedPlot.plotNumber]?.gate &&
                   (() => {
@@ -2909,43 +2904,47 @@ function AppContent() {
               </div>
             </div>
             <div className="shortcut-grid">
-              {plottedBusinesses.map(({ biz, idx, plotNum, palette }) => {
-                const bizTitle = pickField(biz, [
-                  "Besigheidsnaam / Business Name",
-                  "Business Name",
-                ]);
-                const plotClean = plotNum
-                  ? String(plotNum)
-                  : pickField(biz, [
-                      "Plotnommer / Plot Number",
-                      "Plot Number",
-                    ]).replace(/^plot\s*/i, "");
-                return (
-                  <button
-                    key={String(biz._id || idx)}
-                    type="button"
-                    className="shortcut"
-                    onClick={() => setSelectedBusiness(biz)}
-                    data-testid={`map-biz-button-${idx}`}
-                  >
-                    <span
-                      style={{
-                        width: "11px",
-                        height: "11px",
-                        borderRadius: "50%",
-                        backgroundColor: palette.fill,
-                        border: `1.5px solid ${palette.stroke}`,
-                        flexShrink: 0,
-                      }}
-                    />
-                    <span>
-                      {bizTitle}
-                      {plotClean ? ` (${t.plot} ${plotClean})` : ""}
-                    </span>
-                    <ChevronRight size={15} />
-                  </button>
-                );
-              })}
+              {plottedBusinesses.map(
+                ({ biz, idx, plotNum, polyMatch, palette }) => {
+                  const bizTitle = pickField(biz, [
+                    "Besigheidsnaam / Business Name",
+                    "Business Name",
+                  ]);
+                  const plotClean =
+                    polyMatch?.key ||
+                    (plotNum
+                      ? String(plotNum)
+                      : pickField(biz, [
+                          "Plotnommer / Plot Number",
+                          "Plot Number",
+                        ]).replace(/^plot\s*/i, ""));
+                  return (
+                    <button
+                      key={String(biz._id || idx)}
+                      type="button"
+                      className="shortcut"
+                      onClick={() => setSelectedBusiness(biz)}
+                      data-testid={`map-biz-button-${idx}`}
+                    >
+                      <span
+                        style={{
+                          width: "11px",
+                          height: "11px",
+                          borderRadius: "50%",
+                          backgroundColor: palette.fill,
+                          border: `1.5px solid ${palette.stroke}`,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span>
+                        {bizTitle}
+                        {plotClean ? ` (${t.plot} ${plotClean})` : ""}
+                      </span>
+                      <ChevronRight size={15} />
+                    </button>
+                  );
+                },
+              )}
             </div>
           </div>
         )}

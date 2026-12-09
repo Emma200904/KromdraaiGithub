@@ -74,8 +74,8 @@ import { PhotoGallery, splitImageUrls } from "@/components/photo-gallery";
 import { WeatherCard } from "@/components/weather-card";
 
 const SNAKE_CATCHERS = [
-  { labelEn: "Snake Catcher - Marsel", labelAf: "Slangvanger - Marsel", phone: "0829087815" },
-  { labelEn: "Snake Catcher - Michael", labelAf: "Slangvanger - Michael", phone: "0825646892" },
+  { labelEn: "Snake Catcher 1", labelAf: "Slangvanger 1", phone: "0829087815" },
+  { labelEn: "Snake Catcher 2", labelAf: "Slangvanger 2", phone: "0825646892" },
 ];
 
 type Section =

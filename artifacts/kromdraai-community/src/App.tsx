@@ -28,6 +28,7 @@ import {
   Minus,
   Navigation,
   PawPrint,
+  PhoneCall,
   Plus,
   Route as RouteIcon,
   Search,
@@ -70,6 +71,11 @@ import {
 } from "@/lib/map-coordinates";
 import { BusinessProfile } from "@/components/business-profile";
 import { WeatherCard } from "@/components/weather-card";
+
+const SNAKE_CATCHERS = [
+  { labelEn: "Snake Catcher - Marsel", labelAf: "Slangvanger - Marsel", phone: "0829087815" },
+  { labelEn: "Snake Catcher - Michael", labelAf: "Slangvanger - Michael", phone: "0825646892" },
+];
 
 type Section =
   | "home"
@@ -1498,44 +1504,82 @@ function AppContent() {
           </button>
         </div>
       </header>
-      <div className="emergency-bar">
-        <div className="emergency-inner">
-          <AlertTriangle size={17} aria-hidden="true" />
-          <strong>{t.emergency}</strong>
-          <span className="urgent-copy">
-            {lang === "en"
-              ? "For urgent help, contact the community immediately."
-              : "Kontak die gemeenskap onmiddellik vir dringende hulp."}
-          </span>
-          <a
-            className="urgent-link"
-            href={`tel:${emergencyPhone}`}
-            data-testid="link-emergency-call"
+      <div className="emergency-bar" style={{ paddingTop: "10px", paddingBottom: "10px" }}>
+        <div
+          className="emergency-inner"
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "stretch",
+            gap: "8px",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: "8px",
+            }}
           >
-            <ArrowUpRight size={15} />
-            {t.callEmergency}
-          </a>
-          <button
-            className="urgent-link urgent-fire"
-            type="button"
-            onClick={visitFireEvents}
-            data-testid="button-emergency-fire"
-          >
-            <Flame size={15} />
-            {t.fireQuickJump}
-          </button>
-          {showWhatsAppSections && whatsappGroups.emergency && (
+            <AlertTriangle size={17} aria-hidden="true" />
+            <strong>{t.emergency}</strong>
+            <span className="urgent-copy">
+              {lang === "en"
+                ? "For urgent help, contact the community immediately."
+                : "Kontak die gemeenskap onmiddellik vir dringende hulp."}
+            </span>
             <a
               className="urgent-link"
-              href={whatsappGroups.emergency}
-              target="_blank"
-              rel="noreferrer"
-              data-testid="link-emergency-whatsapp"
+              href={`tel:${emergencyPhone}`}
+              data-testid="link-emergency-call"
             >
-              <MessageCircle size={15} />
-              {t.emergencyWhatsApp}
+              <ArrowUpRight size={15} />
+              {t.callEmergency}
             </a>
-          )}
+            <button
+              className="urgent-link urgent-fire"
+              type="button"
+              onClick={visitFireEvents}
+              data-testid="button-emergency-fire"
+            >
+              <Flame size={15} />
+              {t.fireQuickJump}
+            </button>
+            {showWhatsAppSections && whatsappGroups.emergency && (
+              <a
+                className="urgent-link"
+                href={whatsappGroups.emergency}
+                target="_blank"
+                rel="noreferrer"
+                data-testid="link-emergency-whatsapp"
+              >
+                <MessageCircle size={15} />
+                {t.emergencyWhatsApp}
+              </a>
+            )}
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: "8px",
+            }}
+          >
+            {SNAKE_CATCHERS.map((catcher, index) => (
+              <a
+                key={index}
+                className="urgent-link"
+                href={`tel:${catcher.phone}`}
+                data-testid={`link-snake-catcher-${index + 1}`}
+              >
+                <PhoneCall size={14} />
+                {lang === "af" ? catcher.labelAf : catcher.labelEn}
+              </a>
+            ))}
+          </div>
         </div>
       </div>
     </>
@@ -1862,12 +1906,18 @@ function AppContent() {
 
   const renderEventOrNoticeCard = (row: Row, kind: "events" | "notices") => {
     const title =
-      (lang === "af" &&
-        (strField(row, "Notice Title_AF") ||
-          strField(row, "Event / Notice Title_AF"))) ||
-      strField(row, "Notice Title") ||
-      strField(row, "Event / Notice Title") ||
-      (lang === "en" ? "Community update" : "Gemeenskapsnuus");
+  (lang === "af" &&
+    (strField(row, "Titel / Event or Notice Title_AF") ||
+      strField(row, "Event / Notice Title_AF") ||
+      strField(row, "Notice Title_AF"))) ||
+  pickField(row, [
+    "Titel / Event or Notice Title",
+    "Event / Notice Title",
+    "Notice Title",
+    "Titel / Title",
+    "Title",
+  ]) ||
+  (lang === "en" ? "Community update" : "Gemeenskapsnuus");
     const location =
       lang === "af"
         ? strField(row, "Location / Plot Number_AF") ||
@@ -2911,20 +2961,6 @@ function AppContent() {
                           stroke={isSelected ? "#111827" : palette.stroke}
                           strokeWidth={isSelected ? 2.4 : 1.3}
                         />
-                        {labelPos && displayPlotLabel && (
-                          <text
-                            x={labelPos[0]}
-                            y={labelPos[1]}
-                            textAnchor="middle"
-                            dominantBaseline="central"
-                            fontSize="6.5"
-                            fontWeight="700"
-                            fill="#111827"
-                            style={{ pointerEvents: "none", userSelect: "none" }}
-                          >
-                            {displayPlotLabel}
-                          </text>
-                        )}
                       </g>
                     );
                   },

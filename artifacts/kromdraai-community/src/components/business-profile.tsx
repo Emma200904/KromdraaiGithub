@@ -19,6 +19,7 @@ import {
   localizeCategory,
   localizedBusinessText,
 } from "@/lib/community-data";
+import { PhotoGallery, splitImageUrls } from "@/components/photo-gallery";
 
 type ProfileTab = "menu" | "specials" | "events";
 
@@ -87,7 +88,6 @@ export function BusinessProfile({
   const plotRaw = field(row, ["Plotnommer / Plot Number", "Plot Number"]);
   const plotClean = plotRaw.replace(/^plot\s*/i, "");
 
-  // Around line 84:
   const shortDesc = cleanLocalized(
     row,
     lang,
@@ -116,13 +116,14 @@ export function BusinessProfile({
     "Google Maps Pin Link",
   ]);
 
-  const logoUrl = field(row, [
+  // Logo is strictly 1 image
+  const rawLogo = field(row, [
     "Logo_URL",
     "Direct_Image_URL",
     "Logo / Besigheidsfoto / Logo / Main Business Profile",
   ]);
+  const logoUrl = splitImageUrls(rawLogo)[0] || "";
 
-  // Around line 110:
   const menuText = cleanLocalized(
     row,
     lang,
@@ -140,7 +141,6 @@ export function BusinessProfile({
     "Menu and/or Services (Image)",
   ]);
 
-  // Around line 125:
   const specialsText = cleanLocalized(
     row,
     lang,
@@ -157,7 +157,6 @@ export function BusinessProfile({
     "Current Specials (Image)",
   ]);
 
-  // Around line 138:
   const eventsText = cleanLocalized(
     row,
     lang,
@@ -169,6 +168,7 @@ export function BusinessProfile({
     ["Events_AF"],
   );
   const eventPoster = field(row, [
+    "Events_Image_URL",
     "Event_Poster_URL",
     "Komende Geleentheid Plakkaat (Foto) / Upcoming Business Events Poster (Image)",
     "Upcoming Business Events Poster (Image)",
@@ -209,6 +209,7 @@ export function BusinessProfile({
       : tab === "specials"
         ? specialsImage
         : eventPoster;
+  const hasGalleryImages = splitImageUrls(activeImage).length > 0;
   const emptyCopy =
     tab === "menu"
       ? t.emptyMenu
@@ -408,14 +409,12 @@ export function BusinessProfile({
               </p>
             )}
 
-            {activeImage && (
+            {hasGalleryImages && (
               <div className="space-y-1.5">
-                <img
-                  src={activeImage}
-                  alt={`${name} — ${tab}`}
-                  referrerPolicy="no-referrer"
-                  onClick={() => onOpenImage(activeImage, name)}
-                  className="w-full max-h-96 object-contain rounded-lg border border-[#e3ece4] cursor-pointer bg-[#f8faf8]"
+                <PhotoGallery
+                  rawUrls={activeImage}
+                  title={`${name} — ${tab}`}
+                  onOpenImage={onOpenImage}
                 />
                 <p className="text-xs text-[#5d7062] text-center">
                   {t.tapZoom}
@@ -423,7 +422,7 @@ export function BusinessProfile({
               </div>
             )}
 
-            {!activeText && !activeImage && (
+            {!activeText && !hasGalleryImages && (
               <p className="text-sm text-[#5d7062] italic py-4 text-center">
                 {emptyCopy}
               </p>

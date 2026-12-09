@@ -70,6 +70,7 @@ import {
   interpolatePlotCoordinates,
 } from "@/lib/map-coordinates";
 import { BusinessProfile } from "@/components/business-profile";
+import { PhotoGallery, splitImageUrls } from "@/components/photo-gallery";
 import { WeatherCard } from "@/components/weather-card";
 
 const SNAKE_CATCHERS = [
@@ -1504,7 +1505,10 @@ function AppContent() {
           </button>
         </div>
       </header>
-      <div className="emergency-bar" style={{ paddingTop: "10px", paddingBottom: "10px" }}>
+      <div
+        className="emergency-bar"
+        style={{ paddingTop: "10px", paddingBottom: "10px" }}
+      >
         <div
           className="emergency-inner"
           style={{
@@ -1585,32 +1589,26 @@ function AppContent() {
     </>
   );
 
-  const renderImage = (
-    row: Row,
-    title: string,
-    imageField = "Direct_Image_URL",
-  ) => {
-    const isBiz = imageField === "business";
-    const src = isBiz
-      ? pickField(row, [
-          "Logo_URL",
-          "Direct_Image_URL",
-          "Logo / Besigheidsfoto / Logo / Main Business Profile",
-          "Upload Flyer or Menu Photo",
-        ])
-      : strField(row, imageField);
-    const bizThumbStyle = isBiz
-      ? {
-          width: "68px",
-          height: "68px",
-          minWidth: "68px",
-          maxWidth: "68px",
-          maxHeight: "68px",
-          objectFit: "cover" as const,
-          borderRadius: "12px",
-          flexShrink: 0,
-        }
-      : undefined;
+  // Business Logo is strictly 1 image
+  const renderLogoThumb = (row: Row, title: string) => {
+    const rawLogo = pickField(row, [
+      "Logo_URL",
+      "Direct_Image_URL",
+      "Logo / Besigheidsfoto / Logo / Main Business Profile",
+      "Upload Flyer or Menu Photo",
+    ]);
+    const src = splitImageUrls(rawLogo)[0] || "";
+    const bizThumbStyle = {
+      width: "68px",
+      height: "68px",
+      minWidth: "68px",
+      maxWidth: "68px",
+      maxHeight: "68px",
+      objectFit: "cover" as const,
+      borderRadius: "12px",
+      flexShrink: 0,
+    };
+
     if (!src)
       return (
         <div
@@ -1619,9 +1617,10 @@ function AppContent() {
           aria-label={t.imageFailed}
           data-testid={`image-fallback-${row._id}`}
         >
-          <ImageIcon size={isBiz ? 24 : 31} />
+          <ImageIcon size={24} />
         </div>
       );
+
     return (
       <img
         className="listing-image"
@@ -1632,8 +1631,7 @@ function AppContent() {
         style={bizThumbStyle}
         onClick={(event) => {
           event.stopPropagation();
-          if (isBiz) setSelectedBusiness(row);
-          else openImage(src, title);
+          setSelectedBusiness(row);
         }}
         onError={(event) => {
           const img = event.currentTarget;
@@ -1642,12 +1640,10 @@ function AppContent() {
           if (parent && !parent.querySelector(".image-placeholder")) {
             const fallback = document.createElement("div");
             fallback.className = "image-placeholder";
-            if (isBiz) {
-              fallback.style.width = "68px";
-              fallback.style.height = "68px";
-              fallback.style.minWidth = "68px";
-              fallback.style.borderRadius = "12px";
-            }
+            fallback.style.width = "68px";
+            fallback.style.height = "68px";
+            fallback.style.minWidth = "68px";
+            fallback.style.borderRadius = "12px";
             fallback.setAttribute("aria-label", t.imageFailed);
             fallback.innerHTML =
               '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
@@ -1730,7 +1726,7 @@ function AppContent() {
         }}
         data-testid={`card-business-${row._id}`}
       >
-        {renderImage(row, title, "business")}
+        {renderLogoThumb(row, title)}
         <div className="listing-body">
           <div className="listing-title-row">
             <h3
@@ -1824,13 +1820,25 @@ function AppContent() {
         : strField(row, "Price (R)");
     const plotClean = strField(row, "Plot Number").replace(/^plot\s*/i, "");
     const refCode = strField(row, "Generated_Ref");
+    const rawImages = pickField(row, [
+      "Direct_Image_URL",
+      "Upload Photo",
+      "Foto",
+      "Photo",
+    ]);
+
     return (
       <article
         className={`listing-card ${isSold ? "sold" : ""}`}
         key={row._id}
         data-testid={`card-marketplace-${row._id}`}
       >
-        {renderImage(row, title)}
+        <PhotoGallery
+          rawUrls={rawImages}
+          title={title}
+          onOpenImage={openImage}
+          compact
+        />
         <div className="listing-body">
           <div className="listing-title-row">
             <h3
@@ -1906,18 +1914,18 @@ function AppContent() {
 
   const renderEventOrNoticeCard = (row: Row, kind: "events" | "notices") => {
     const title =
-  (lang === "af" &&
-    (strField(row, "Titel / Event or Notice Title_AF") ||
-      strField(row, "Event / Notice Title_AF") ||
-      strField(row, "Notice Title_AF"))) ||
-  pickField(row, [
-    "Titel / Event or Notice Title",
-    "Event / Notice Title",
-    "Notice Title",
-    "Titel / Title",
-    "Title",
-  ]) ||
-  (lang === "en" ? "Community update" : "Gemeenskapsnuus");
+      (lang === "af" &&
+        (strField(row, "Titel / Event or Notice Title_AF") ||
+          strField(row, "Event / Notice Title_AF") ||
+          strField(row, "Notice Title_AF"))) ||
+      pickField(row, [
+        "Titel / Event or Notice Title",
+        "Event / Notice Title",
+        "Notice Title",
+        "Titel / Title",
+        "Title",
+      ]) ||
+      (lang === "en" ? "Community update" : "Gemeenskapsnuus");
     const location =
       lang === "af"
         ? strField(row, "Location / Plot Number_AF") ||
@@ -1935,13 +1943,25 @@ function AppContent() {
       localizedDateTime(row, lang) || strField(row, "Duration_Hours");
     const important24h = isImportantNotice24h(row);
     const typeLabel = strField(row, "Type");
+    const rawImages = pickField(row, [
+      "Direct_Image_URL",
+      "Upload",
+      "Plakkaat",
+      "Poster",
+      "Photo",
+    ]);
+
     return (
       <article
         className={`listing-card ${important24h ? "important-notice-24h" : ""}`}
         key={row._id}
         data-testid={`card-${kind}-${row._id}`}
       >
-        {renderImage(row, title)}
+        <PhotoGallery
+          rawUrls={rawImages}
+          title={title}
+          onOpenImage={openImage}
+        />
         <div className="listing-body">
           <div className="listing-title-row">
             <h3

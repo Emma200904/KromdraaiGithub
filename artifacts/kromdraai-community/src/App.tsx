@@ -1153,6 +1153,13 @@ function AppContent() {
     return true;
   };
 
+  const isActiveEventOrNotice = (row: Row) => {
+    const status = String(pickField(row, ["Status", "status"]) || "ACTIVE")
+      .trim()
+      .toUpperCase();
+    return !["REMOVED", "PROCESSED", "DELETED", "ARCHIVED"].includes(status);
+  };
+
   const getBusinessTitle = (row: Row) =>
     (
       pickField(row, [
@@ -1169,6 +1176,8 @@ function AppContent() {
 
     const filtered = feeds[kind].rows.filter((row) => {
       if (kind === "businesses" && !isVisibleBusiness(row)) return false;
+      if (kind === "events" && !isActiveEventOrNotice(row)) return false;
+      if (kind === "marketplace" && !isActiveMarketplaceListing(row)) return false;
 
       const category =
         kind === "events"
@@ -1188,8 +1197,6 @@ function AppContent() {
 
       const matchesFilter = matchesCategoryFilter(category, filter, lang);
 
-      if (kind === "marketplace" && !isActiveMarketplaceListing(row))
-        return false;
       if (!matchesFilter || !term) return matchesFilter;
       return allRowText(row).includes(term);
     });
@@ -1208,6 +1215,7 @@ function AppContent() {
   const visibleNotices = useMemo(() => {
     const term = query.trim().toLocaleLowerCase();
     return feeds.notices.rows.filter((row) => {
+      if (!isActiveEventOrNotice(row)) return false;
       if (!term) return true;
       return allRowText(row).includes(term);
     });
@@ -1926,6 +1934,12 @@ function AppContent() {
         "Title",
       ]) ||
       (lang === "en" ? "Community update" : "Gemeenskapsnuus");
+    const refCode = strField(row, "Generated_Ref");
+    const manageFormUrl = kind === "notices" ? forms.notice : forms.event;
+    const manageLabel =
+      lang === "af"
+        ? "Dateer plasing op / Verwyder plasing"
+        : "Update / Remove Post";
     const location =
       lang === "af"
         ? strField(row, "Location / Plot Number_AF") ||
@@ -1982,6 +1996,14 @@ function AppContent() {
               <span className="sample-pill">{t.samplePreview}</span>
             )}
           </div>
+          {refCode && (
+            <span
+              className="reference-badge"
+              data-testid={`badge-${kind}-reference-${row._id}`}
+            >
+              {t.reference}: {refCode}
+            </span>
+          )}
           <div className="listing-meta">
             {typeLabel && (
               <span className="category-pill">
@@ -2003,8 +2025,8 @@ function AppContent() {
             </div>
           )}
           <p className="listing-detail">{detail}</p>
-          {contact && (
-            <div className="listing-actions">
+          <div className="listing-actions">
+            {contact && (
               <a
                 className="button-primary"
                 href={contact}
@@ -2015,8 +2037,19 @@ function AppContent() {
                 <MessageCircle size={15} />
                 {t.contact}
               </a>
-            </div>
-          )}
+            )}
+            {manageFormUrl && (
+              <a
+                className="text-link"
+                href={manageFormUrl}
+                target="_blank"
+                rel="noreferrer"
+                data-testid={`link-manage-${kind}-${row._id}`}
+              >
+                {manageLabel}
+              </a>
+            )}
+          </div>
         </div>
       </article>
     );

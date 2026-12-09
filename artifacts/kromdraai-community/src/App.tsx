@@ -1575,9 +1575,10 @@ function AppContent() {
           <div
             style={{
               display: "flex",
-              flexWrap: "wrap",
+              flexWrap: "nowrap",
               alignItems: "center",
-              gap: "8px",
+              gap: "6px",
+              width: "100%",
             }}
           >
             {SNAKE_CATCHERS.map((catcher, index) => (
@@ -1585,10 +1586,22 @@ function AppContent() {
                 key={index}
                 className="urgent-link"
                 href={`tel:${catcher.phone}`}
+                style={{
+                  flex: "1 1 0",
+                  minWidth: 0,
+                  justifyContent: "center",
+                  padding: "6px 8px",
+                  fontSize: "0.78rem",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }}
                 data-testid={`link-snake-catcher-${index + 1}`}
               >
-                <PhoneCall size={14} />
-                {lang === "af" ? catcher.labelAf : catcher.labelEn}
+                <PhoneCall size={13} style={{ flexShrink: 0 }} />
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {lang === "af" ? catcher.labelAf : catcher.labelEn}
+                </span>
               </a>
             ))}
           </div>

@@ -7,12 +7,11 @@ export const feedUrls = {
 };
 
 export const forms = {
-  business: 'https://docs.google.com/forms/d/e/1FAIpQLSeMr5GjTx6nTchAyZiLuNsIUIdUrECuUMlGvmuUX90elMlZsw/viewform?usp=sharing&ouid=111467233040365596168',
-  marketplace: 'https://docs.google.com/forms/d/e/1FAIpQLSckX20kx_fLBPfEihcLzOLuqKOXqEVnkX9kg_bRBHmb01mzQg/viewform?usp=sharing&ouid=111467233040365596168',
-  sold: 'https://docs.google.com/forms/d/e/1FAIpQLScqLeKwoS2J0j3UY_zacHzA-M-DKWvCOyzASwGH2xoUie0CjQ/viewform?usp=sharing&ouid=111467233040365596168',
-  event: 'https://docs.google.com/forms/d/e/1FAIpQLSc_ecCH-iJSZmFqE3qnYWJzvWxSCJo7SebTTg6qKcUBl1bOlA/viewform?usp=sharing&ouid=111467233040365596168',
-  notice: 'https://docs.google.com/forms/d/e/1FAIpQLSeW0tEb5451ZyZh1fz4zMQv8ZpeAVVu_jmS_-inPb13coF_Ig/viewform?usp=sharing&ouid=111467233040365596168',
- };
+  business: "https://docs.google.com/forms/d/e/1FAIpQLSce42b_Z3-U50z4p71x4F50p32_S1w4M69f1l6n8j0v4h8k0w/viewform", // keep your existing business URL
+  marketplace: "https://docs.google.com/forms/d/e/1FAIpQLSckX20kx_fLBPfEihcLzOLuqKOXqEVnkX9kg_bRBHmb01mzQg/viewform",
+  event: "https://docs.google.com/forms/d/e/1FAIpQLSc_ecCH-iJSZmFqE3qnYWJzvWxSCJo7SebTTg6qKcUBl1bOlA/viewform",
+  notice: "https://docs.google.com/forms/d/e/1FAIpQLSeW0tEb5451ZyZh1fz4zMQv8ZpeAVVu_jmS_-inPb13coF_Ig/viewform",
+};
 
 export const emergencyPhone = '+27603591581';
 export const showWhatsAppSections = false;

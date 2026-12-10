@@ -560,6 +560,37 @@ function whatsappUrl(number: string, message?: string) {
     : "";
 }
 
+const PREFILL_CONFIG = {
+  event: {
+    actionEntry: "entry.1740196440",
+    actionValue: "Dateer Bestaande Plasing op / Update Existing Post",
+    refEntry: "entry.201768272",
+  },
+  notice: {
+    actionEntry: "entry.218972804",
+    actionValue: "Update Existing Post",
+    refEntry: "entry.2023151400",
+  },
+  marketplace: {
+    actionEntry: "entry.848394411",
+    actionValue: "• Dateer Bestaande Advertensie op / Update Existing Listing",
+    refEntry: "entry.921886984",
+  },
+} as const;
+
+function buildManageFormUrl(
+  kind: "event" | "notice" | "marketplace",
+  refCode: string,
+): string {
+  const baseUrl = forms[kind];
+  if (!baseUrl) return "";
+  const cleanRef = refCode.trim();
+  if (!cleanRef) return baseUrl;
+  const cfg = PREFILL_CONFIG[kind];
+  const sep = baseUrl.includes("?") ? "&" : "?";
+  return `${baseUrl}${sep}usp=pp_url&${cfg.actionEntry}=${encodeURIComponent(cfg.actionValue)}&${cfg.refEntry}=${encodeURIComponent(cleanRef)}`;
+}
+
 function localized(row: Row, lang: Lang, fallback = "") {
   const fields =
     lang === "af"
@@ -1917,16 +1948,16 @@ function AppContent() {
               <span className="listing-detail">{t.noContact}</span>
             )}
             {!isSold && (
-              <a
-                className="text-link"
-                href={forms.marketplace}
-                target="_blank"
-                rel="noreferrer"
-                data-testid={`link-mark-sold-${row._id}`}
-              >
-                {t.markSold}
-              </a>
-            )}
+           <a
+             className="text-link"
+             href={buildManageFormUrl("marketplace", refCode)}
+             target="_blank"
+             rel="noreferrer"
+             data-testid={`link-mark-sold-${row._id}`}
+           >
+             {t.markSold}
+           </a>
+         )}
           </div>
         </div>
       </article>
@@ -1948,7 +1979,10 @@ function AppContent() {
       ]) ||
       (lang === "en" ? "Community update" : "Gemeenskapsnuus");
     const refCode = strField(row, "Generated_Ref");
-    const manageFormUrl = kind === "notices" ? forms.notice : forms.event;
+    const manageFormUrl = buildManageFormUrl(
+   kind === "notices" ? "notice" : "event",
+   refCode,
+ );
     const manageLabel =
       lang === "af"
         ? "Dateer plasing op / Verwyder plasing"
@@ -2010,13 +2044,13 @@ function AppContent() {
             )}
           </div>
           {refCode && (
-            <span
-              className="reference-badge"
-              data-testid={`badge-${kind}-reference-${row._id}`}
-            >
-              {t.reference}: {refCode}
-            </span>
-          )}
+         <span
+           className="reference-badge"
+           data-testid={`badge-${kind}-reference-${row._id}`}
+         >
+           {t.reference}: {refCode}
+         </span>
+       )}
           <div className="listing-meta">
             {typeLabel && (
               <span className="category-pill">

@@ -560,35 +560,99 @@ function whatsappUrl(number: string, message?: string) {
     : "";
 }
 
-const PREFILL_CONFIG = {
-  event: {
-    actionEntry: "entry.1740196440",
-    actionValue: "Dateer Bestaande Plasing op / Update Existing Post",
-    refEntry: "entry.201768272",
-  },
-  notice: {
-    actionEntry: "entry.218972804",
-    actionValue: "Update Existing Post",
-    refEntry: "entry.2023151400",
-  },
-  marketplace: {
-    actionEntry: "entry.848394411",
-    actionValue: "• Dateer Bestaande Advertensie op / Update Existing Listing",
-    refEntry: "entry.921886984",
-  },
-} as const;
-
 function buildManageFormUrl(
   kind: "event" | "notice" | "marketplace",
   refCode: string,
+  row: Row,
 ): string {
   const baseUrl = forms[kind];
   if (!baseUrl) return "";
   const cleanRef = refCode.trim();
   if (!cleanRef) return baseUrl;
-  const cfg = PREFILL_CONFIG[kind];
+
+  const params = new URLSearchParams();
+  params.set("usp", "pp_url");
+
+  const setIfPresent = (entryId: string, value: string) => {
+    const clean = value.trim();
+    if (clean) params.set(entryId, clean);
+  };
+
+  if (kind === "event") {
+    setIfPresent(
+      "entry.1740196440",
+      "Dateer Bestaande Plasing op / Update Existing Post",
+    );
+    setIfPresent("entry.201768272", cleanRef);
+    setIfPresent(
+      "entry.380804905",
+      pickField(row, [
+        "Titel / Event or Notice Title",
+        "Event / Notice Title",
+        "Titel / Title",
+        "Title",
+      ]),
+    );
+    setIfPresent(
+      "entry.1756760702",
+      pickField(row, [
+        "Tipe / Type",
+        "Type",
+        "Event Type",
+        "Event / Notice Type",
+        "Kategorie / Category",
+        "Category",
+      ]),
+    );
+    setIfPresent("entry.1241006517", pickField(row, ["Date & Time", "Datum & Tyd"]));
+    setIfPresent(
+      "entry.1201383890",
+      pickField(row, ["Location / Plot Number", "Location", "Plot Number"]),
+    );
+    setIfPresent(
+      "entry.801569661",
+      pickField(row, ["Besonderhede / Details", "Details", "Boodskap / Message"]),
+    );
+    setIfPresent(
+      "entry.1115233628",
+      pickField(row, ["Contact WhatsApp Number", "WhatsApp Number"]),
+    );
+  } else if (kind === "notice") {
+    setIfPresent("entry.218972804", "Update Existing Post");
+    setIfPresent("entry.2023151400", cleanRef);
+    setIfPresent(
+      "entry.139352080",
+      pickField(row, [
+        "Titel / Event or Notice Title",
+        "Notice Title",
+        "Titel / Title",
+        "Title",
+      ]),
+    );
+    setIfPresent(
+      "entry.387508339",
+      pickField(row, ["Boodskap / Message", "Besonderhede / Details", "Details"]),
+    );
+    setIfPresent(
+      "entry.1428682776",
+      pickField(row, ["Tydsduur / Duration", "Duration", "Duration_Hours"]),
+    );
+  } else if (kind === "marketplace") {
+    setIfPresent(
+      "entry.848394411",
+      "• Dateer Bestaande Advertensie op / Update Existing Listing",
+    );
+    setIfPresent("entry.921886984", cleanRef);
+    setIfPresent("entry.1638824533", strField(row, "Item Title"));
+    setIfPresent("entry.1709794286", strField(row, "Category"));
+    setIfPresent("entry.334009701", strField(row, "Price (R)"));
+    setIfPresent("entry.688724825", strField(row, "Description"));
+    setIfPresent("entry.1173239808", strField(row, "Plot Number"));
+    setIfPresent("entry.1110959078", strField(row, "Seller WhatsApp Number"));
+  }
+
   const sep = baseUrl.includes("?") ? "&" : "?";
-  return `${baseUrl}${sep}usp=pp_url&${cfg.actionEntry}=${encodeURIComponent(cfg.actionValue)}&${cfg.refEntry}=${encodeURIComponent(cleanRef)}`;
+  return `${baseUrl}${sep}${params.toString()}`;
 }
 
 function localized(row: Row, lang: Lang, fallback = "") {
@@ -1950,7 +2014,7 @@ function AppContent() {
             {!isSold && (
            <a
              className="text-link"
-             href={buildManageFormUrl("marketplace", refCode)}
+             href={buildManageFormUrl("marketplace", refCode, row)}
              target="_blank"
              rel="noreferrer"
              data-testid={`link-mark-sold-${row._id}`}
@@ -1980,9 +2044,10 @@ function AppContent() {
       (lang === "en" ? "Community update" : "Gemeenskapsnuus");
     const refCode = strField(row, "Generated_Ref");
     const manageFormUrl = buildManageFormUrl(
-   kind === "notices" ? "notice" : "event",
-   refCode,
- );
+  kind === "notices" ? "notice" : "event",
+  refCode,
+  row,
+);
     const manageLabel =
       lang === "af"
         ? "Dateer plasing op / Verwyder plasing"

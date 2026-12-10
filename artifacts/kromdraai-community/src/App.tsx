@@ -1232,21 +1232,27 @@ function AppContent() {
   };
 
   const isVisibleBusiness = (row: Row) => {
-    const status = String(pickField(row, ["Status", "status"]) || "ACTIVE")
-      .trim()
-      .toUpperCase();
-    const auth = String(pickField(row, ["Authorized", "authorized"]) || "YES")
-      .trim()
-      .toUpperCase();
+  const status = String(pickField(row, ["Status", "status"]) || "ACTIVE")
+    .trim()
+    .toUpperCase();
+  const auth = String(pickField(row, ["Authorized", "authorized"]) || "YES")
+    .trim()
+    .toUpperCase();
 
-    if (auth === "UNAUTHORIZED" || auth === "DUPLICATE") return false;
-    if (
-      ["DUPLICATE_REVIEW", "DUPLICATE", "REMOVED", "INACTIVE"].includes(status)
-    ) {
-      return false;
-    }
-    return true;
-  };
+  if (auth === "UNAUTHORIZED" || auth === "DUPLICATE") return false;
+  if (
+    [
+      "DUPLICATE_REVIEW",
+      "DUPLICATE",
+      "REMOVED",
+      "SUPERSEDED",
+      "INACTIVE",
+    ].includes(status)
+  ) {
+    return false;
+  }
+  return true;
+};
 
   const isActiveEventOrNotice = (row: Row) => {
     const status = String(pickField(row, ["Status", "status"]) || "ACTIVE")

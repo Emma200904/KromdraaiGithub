@@ -2945,6 +2945,9 @@ function AppContent() {
               <img
                 src={plotMapPath || "/kromdraai-plot-map.svg"}
                 alt={t.agriculturalArea}
+                loading="eager"
+                fetchPriority="high"
+                decoding="async"
                 draggable={false}
                 style={{
                   width: "100%",

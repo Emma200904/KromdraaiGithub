@@ -7,7 +7,7 @@ export const feedUrls = {
 };
 
 export const forms = { 
-  business: "https://docs.google.com/forms/d/e/1FAIpQLSeW0tEb5451ZyZh1fz4zMQv8ZpeAVVu_jmS_-inPb13coF_Ig/viewform", // keep your existing business URL
+  business: "https://docs.google.com/forms/d/e/1FAIpQLSeMr5GjTx6nTchAyZiLuNsIUIdUrECuUMlGvmuUX90elMlZsw/viewform", // keep your existing business URL
   marketplace: "https://docs.google.com/forms/d/e/1FAIpQLSckX20kx_fLBPfEihcLzOLuqKOXqEVnkX9kg_bRBHmb01mzQg/viewform",
   event: "https://docs.google.com/forms/d/e/1FAIpQLSc_ecCH-iJSZmFqE3qnYWJzvWxSCJo7SebTTg6qKcUBl1bOlA/viewform",
   notice: "https://docs.google.com/forms/d/e/1FAIpQLSeW0tEb5451ZyZh1fz4zMQv8ZpeAVVu_jmS_-inPb13coF_Ig/viewform",

@@ -6,8 +6,8 @@ export const feedUrls = {
   notices: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRPWzveH4l-FTZlX11dc7lZXhQlVEK7Jc1olOrbMYI8LbeiUtN2S2fHE3HlZUEMyN9s7uO96bx5OsAV/pub?gid=176496883&single=true&output=csv',
 };
 
-export const forms = {
-  business: "https://docs.google.com/forms/d/e/1FAIpQLSce42b_Z3-U50z4p71x4F50p32_S1w4M69f1l6n8j0v4h8k0w/viewform", // keep your existing business URL
+export const forms = { 
+  business: "https://docs.google.com/forms/d/e/1FAIpQLSeW0tEb5451ZyZh1fz4zMQv8ZpeAVVu_jmS_-inPb13coF_Ig/viewform", // keep your existing business URL
   marketplace: "https://docs.google.com/forms/d/e/1FAIpQLSckX20kx_fLBPfEihcLzOLuqKOXqEVnkX9kg_bRBHmb01mzQg/viewform",
   event: "https://docs.google.com/forms/d/e/1FAIpQLSc_ecCH-iJSZmFqE3qnYWJzvWxSCJo7SebTTg6qKcUBl1bOlA/viewform",
   notice: "https://docs.google.com/forms/d/e/1FAIpQLSeW0tEb5451ZyZh1fz4zMQv8ZpeAVVu_jmS_-inPb13coF_Ig/viewform",

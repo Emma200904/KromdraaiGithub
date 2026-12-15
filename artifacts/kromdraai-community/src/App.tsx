@@ -726,7 +726,7 @@ function normalizeCategoryToken(value: string): string {
     .trim();
 }
 
-const BUSINESS_CATEGORY_PAIR_MAP: {
+const ALL_CATEGORY_PAIR_MAP: {
   en: string;
   af: string;
   tokens: string[];
@@ -754,26 +754,120 @@ const BUSINESS_CATEGORY_PAIR_MAP: {
   {
     en: "Farm & Agricultural",
     af: "Plaas & Landbou",
-    tokens: ["farm agricultural", "farm and agricultural", "plaas en landbou", "plaas landbou", "landbou"],
+    tokens: [
+      "farm agricultural",
+      "farm and agricultural",
+      "plaas en landbou",
+      "plaas landbou",
+      "landbou",
+    ],
   },
   {
     en: "Home & Maintenance",
     af: "Huis & Onderhoud",
-    tokens: ["home maintenance", "home and maintenance", "huis en onderhoud", "huis onderhoud", "onderhoud"],
+    tokens: [
+      "home maintenance",
+      "home and maintenance",
+      "huis en onderhoud",
+      "huis onderhoud",
+      "onderhoud",
+    ],
   },
   {
     en: "Health & Pets",
     af: "Gesondheid & Troeteldiere",
-    tokens: ["health pets", "health and pets", "gesondheid en troeteldiere", "gesondheid troeteldiere", "troeteldiere"],
+    tokens: [
+      "health pets",
+      "health and pets",
+      "gesondheid en troeteldiere",
+      "gesondheid troeteldiere",
+      "troeteldiere",
+    ],
   },
   {
     en: "Other Services",
     af: "Ander Dienste",
     tokens: ["other services", "ander dienste", "dienste"],
   },
+  {
+    en: "Animals & Livestock",
+    af: "Diere & Vee",
+    tokens: ["animals livestock", "animals and livestock", "diere en vee", "diere vee", "vee"],
+  },
+  {
+    en: "Farm & Equipment",
+    af: "Boerdery & Toerusting",
+    tokens: [
+      "farm equipment",
+      "farm and equipment",
+      "boerdery en toerusting",
+      "boerdery toerusting",
+      "boerdery",
+      "toerusting",
+    ],
+  },
+  {
+    en: "Household & Furniture",
+    af: "Huisware & Meubels",
+    tokens: [
+      "household furniture",
+      "household and furniture",
+      "huisware en meubels",
+      "huisware meubels",
+      "huisware",
+      "meubels",
+    ],
+  },
+  {
+    en: "Vehicles & Trailers",
+    af: "Voertuie & Sleepwaens",
+    tokens: [
+      "vehicles trailers",
+      "vehicles and trailers",
+      "voertuie en sleepwaens",
+      "voertuie sleepwaens",
+      "voertuie",
+      "sleepwaens",
+    ],
+  },
+  {
+    en: "Other",
+    af: "Ander",
+    tokens: ["other", "ander"],
+  },
+  {
+    en: "Important Notice",
+    af: "Belangrike Kennisgewing",
+    tokens: ["important notice", "belangrike kennisgewing"],
+  },
+  {
+    en: "Fire",
+    af: "Veldbrand",
+    tokens: ["fire", "veldbrand"],
+  },
+  {
+    en: "Community Event",
+    af: "Gemeenskapsgeleentheid",
+    tokens: ["community event", "gemeenskapsgeleentheid"],
+  },
+  {
+    en: "Lost & Found",
+    af: "Verlore & Gevind",
+    tokens: ["lost found", "lost and found", "verlore en gevind", "verlore gevind"],
+  },
+  {
+    en: "Roads",
+    af: "Paaie",
+    tokens: ["roads", "paaie"],
+  },
+  {
+    en: "Town Runs & Lifts",
+    af: "Dorp-ritte & Saamry",
+    tokens: ["town runs lifts", "town runs and lifts", "dorp ritte en saamry", "dorp ritte saamry", "saamry"],
+  },
 ];
 
-function formatBusinessCategoryLabel(rawCat: unknown, lang: Lang): string {
+function formatSingleLangCategory(rawCat: unknown, lang: Lang): string {
   const raw =
     typeof rawCat === "string"
       ? rawCat.trim()
@@ -787,7 +881,7 @@ function formatBusinessCategoryLabel(rawCat: unknown, lang: Lang): string {
   const normLocalized = normalizeCategoryToken(localized);
   const normRaw = normalizeCategoryToken(canonical);
 
-  for (const pair of BUSINESS_CATEGORY_PAIR_MAP) {
+  for (const pair of ALL_CATEGORY_PAIR_MAP) {
     const targetLabel = lang === "af" ? pair.af : pair.en;
     if (
       normLocalized === normalizeCategoryToken(pair.en) ||
@@ -799,9 +893,7 @@ function formatBusinessCategoryLabel(rawCat: unknown, lang: Lang): string {
     }
     if (
       pair.tokens.some(
-        (tok) =>
-          normLocalized.includes(tok) ||
-          normRaw.includes(tok),
+        (tok) => normLocalized.includes(tok) || normRaw.includes(tok),
       )
     ) {
       return targetLabel;
@@ -814,11 +906,15 @@ function formatBusinessCategoryLabel(rawCat: unknown, lang: Lang): string {
       .map((p) => p.trim())
       .filter(Boolean);
     if (parts.length >= 2) {
-      return lang === "af" ? parts[parts.length - 1] : parts[0];
+      return lang === "af" ? parts[0] : parts[parts.length - 1];
     }
   }
 
   return localized || canonical;
+}
+
+function formatBusinessCategoryLabel(rawCat: unknown, lang: Lang): string {
+  return formatSingleLangCategory(rawCat, lang);
 }
 
 function splitMultiCategories(raw: string): string[] {
@@ -894,14 +990,7 @@ function matchesCategoryFilter(
 }
 
 function categoryName(value: unknown, lang: Lang) {
-  const clean = resolveCanonicalCategory(
-    typeof value === "string"
-      ? value.trim()
-      : value
-        ? String(value).trim()
-        : "",
-  );
-  return localizeCategory(clean, lang);
+  return formatSingleLangCategory(value, lang);
 }
 
 function parsePlotNumber(raw: unknown): number | null {
@@ -1935,11 +2024,23 @@ function AppContent() {
 
     const plotClean = plotRaw.replace(/^plot\s*/i, "");
 
+    const rawCategoryList =
+      splitMultiCategories(categoryRaw).length > 1
+        ? splitMultiCategories(categoryRaw)
+        : [categoryRaw];
+    const uniqueCategoryLabels = Array.from(
+      new Set(
+        rawCategoryList
+          .map((catItem) => formatBusinessCategoryLabel(catItem, lang))
+          .filter(Boolean),
+      ),
+    );
+
     const details =
       shortDesc ||
       cleanText(localized(row, lang, "")) ||
       [
-        formatBusinessCategoryLabel(categoryRaw, lang),
+        uniqueCategoryLabels.join(" · "),
         plotClean ? `${t.plot} ${plotClean}` : "",
       ]
         .filter(Boolean)
@@ -1989,16 +2090,11 @@ function AppContent() {
             )}
           </div>
           <div className="listing-meta">
-            {(splitMultiCategories(categoryRaw).length > 1
-              ? splitMultiCategories(categoryRaw)
-              : [categoryRaw]
-            )
-              .filter(Boolean)
-              .map((catItem, i) => (
-                <span className="category-pill" key={`${catItem}-${i}`}>
-                  {formatBusinessCategoryLabel(catItem, lang)}
-                </span>
-              ))}
+            {uniqueCategoryLabels.map((catLabel, i) => (
+              <span className="category-pill" key={`${catLabel}-${i}`}>
+                {catLabel}
+              </span>
+            ))}
             {plotClean && (
               <span>
                 <MapPin size={12} /> {t.plot} {plotClean}
@@ -2047,11 +2143,15 @@ function AppContent() {
 
   const renderMarketCard = (row: Row) => {
     const title =
-      (lang === "af" &&
-        (strField(row, "Item Title_AF") ||
-          strField(row, "Item Titel / Item Title_AF"))) ||
-      pickField(row, ["Item Titel / Item Title", "Item Title", "Item_Title"]) ||
-      (lang === "en" ? "Marketplace item" : "Markitem");
+      lang === "af"
+        ? strField(row, "Item Title_AF") ||
+          strField(row, "Item Titel / Item Title_AF") ||
+          pickField(row, ["Item Titel / Item Title", "Item Title", "Item_Title"]) ||
+          "Markitem"
+        : strField(row, "Item Title_EN") ||
+          strField(row, "Item_Title_EN") ||
+          pickField(row, ["Item Titel / Item Title", "Item Title", "Item_Title"]) ||
+          "Marketplace item";
     const isSold = strField(row, "Status").toUpperCase() === "SOLD";
     const description = localized(
       row,
@@ -2376,11 +2476,7 @@ function AppContent() {
           ) : filter === "Town Runs & Lifts" ? (
             <Car size={14} />
           ) : null}
-          {filter === "All"
-            ? t.all
-            : kind === "businesses"
-              ? formatBusinessCategoryLabel(filter, lang)
-              : categoryName(filter, lang)}
+          {filter === "All" ? t.all : formatSingleLangCategory(filter, lang)}
         </button>
       ))}
     </div>

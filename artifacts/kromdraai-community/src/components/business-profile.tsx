@@ -36,8 +36,7 @@ function field(row: CommunityRow, keys: string[]): string {
     if (typeof val === "string") {
       const clean = val.trim();
       if (clean && !/^loading\.{0,3}$/i.test(clean)) return clean;
-    }
-    if (val !== undefined && val !== null && typeof val !== "boolean") {
+    } else if (val !== undefined && val !== null && typeof val !== "boolean") {
       const str = String(val).trim();
       if (str && !/^loading\.{0,3}$/i.test(str)) return str;
     }
@@ -131,9 +130,8 @@ export function BusinessProfile({
       "Menu_EN",
       "Spyskaart en/of Dienste (Teks) / Menu and/or Services (Text)",
       "Menu and/or Services (Text)",
-      "Details_EN",
     ],
-    ["Menu_AF", "Details_AF"],
+    ["Menu_AF"],
   );
   const menuImage = field(row, [
     "Menu_Image_URL",
@@ -201,21 +199,22 @@ export function BusinessProfile({
     tapZoom: lang === "af" ? "Tik op beeld om te vergroot" : "Tap image to zoom",
   };
 
-  const activeText =
-    tab === "menu" ? menuText : tab === "specials" ? specialsText : eventsText;
-  const activeImage =
-    tab === "menu"
-      ? menuImage
-      : tab === "specials"
-        ? specialsImage
-        : eventPoster;
+  const tabConfig: Record<
+    ProfileTab,
+    { text: string; image: string; empty: string }
+  > = {
+    menu: { text: menuText, image: menuImage, empty: t.emptyMenu },
+    specials: {
+      text: specialsText,
+      image: specialsImage,
+      empty: t.emptySpecials,
+    },
+    events: { text: eventsText, image: eventPoster, empty: t.emptyEvents },
+  };
+
+  const { text: activeText, image: activeImage, empty: emptyCopy } =
+    tabConfig[tab];
   const hasGalleryImages = splitImageUrls(activeImage).length > 0;
-  const emptyCopy =
-    tab === "menu"
-      ? t.emptyMenu
-      : tab === "specials"
-        ? t.emptySpecials
-        : t.emptyEvents;
 
   const waLink = whatsappHref(
     primaryPhone,

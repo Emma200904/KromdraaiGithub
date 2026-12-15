@@ -461,7 +461,7 @@ function resolvePlotPalette(
   ].filter(Boolean);
 
   for (const candidate of candidates) {
-    const localizedEn = localizeCategory(candidate, "en");
+    const localizedEn = formatBusinessCategoryLabel(candidate, "en");
     if (plotCategoryColors[candidate]) {
       return plotCategoryColors[candidate];
     }
@@ -497,7 +497,7 @@ function resolvePlotPalette(
     fill: "#2d6a4f",
     stroke: "#1b4332",
     label:
-      localizeCategory(resolveCanonicalCategory(bizCategoryRaw), "en") ||
+      formatBusinessCategoryLabel(resolveCanonicalCategory(bizCategoryRaw), "en") ||
       fallbackLabel,
   };
 }
@@ -604,7 +604,10 @@ function buildManageFormUrl(
         "Category",
       ]),
     );
-    setIfPresent("entry.1241006517", pickField(row, ["Date & Time", "Datum & Tyd"]));
+    setIfPresent(
+      "entry.1241006517",
+      pickField(row, ["Date & Time", "Datum & Tyd"]),
+    );
     setIfPresent(
       "entry.1201383890",
       pickField(row, ["Location / Plot Number", "Location", "Plot Number"]),
@@ -643,12 +646,36 @@ function buildManageFormUrl(
       "• Dateer Bestaande Advertensie op / Update Existing Listing",
     );
     setIfPresent("entry.921886984", cleanRef);
-    setIfPresent("entry.1638824533", strField(row, "Item Title"));
-    setIfPresent("entry.1709794286", strField(row, "Category"));
-    setIfPresent("entry.334009701", strField(row, "Price (R)"));
-    setIfPresent("entry.688724825", strField(row, "Description"));
-    setIfPresent("entry.1173239808", strField(row, "Plot Number"));
-    setIfPresent("entry.1110959078", strField(row, "Seller WhatsApp Number"));
+    setIfPresent(
+      "entry.1638824533",
+      pickField(row, ["Item Titel / Item Title", "Item Title", "Item_Title"]),
+    );
+    setIfPresent(
+      "entry.1709794286",
+      pickField(row, ["Kategorie / Category", "Category"]),
+    );
+    setIfPresent(
+      "entry.334009701",
+      pickField(row, ["Prys (R) / Price (R)", "Price (R)"]),
+    );
+    setIfPresent(
+      "entry.688724825",
+      pickField(row, ["Beskrywing / Description", "Description"]),
+    );
+    setIfPresent(
+      "entry.1173239808",
+      pickField(row, [
+        "Plotnommer (Opsioneel) / Plot Number (Optional)",
+        "Plot Number",
+      ]),
+    );
+    setIfPresent(
+      "entry.1110959078",
+      pickField(row, [
+        "Verkoper WhatsApp Nommer / Seller WhatsApp Number",
+        "Seller WhatsApp Number",
+      ]),
+    );
   }
 
   const sep = baseUrl.includes("?") ? "&" : "?";
@@ -662,8 +689,13 @@ function localized(row: Row, lang: Lang, fallback = "") {
           strField(row, "Details_AF"),
           strField(row, "Menu_AF"),
           strField(row, "Description_AF"),
+          strField(row, "Beskrywing / Description"),
         ]
-      : [strField(row, "Details_EN"), strField(row, "Description_EN")];
+      : [
+          strField(row, "Details_EN"),
+          strField(row, "Description_EN"),
+          strField(row, "Beskrywing / Description"),
+        ];
   return fields.find(Boolean) || fallback;
 }
 
@@ -692,6 +724,101 @@ function normalizeCategoryToken(value: string): string {
     .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+const BUSINESS_CATEGORY_PAIR_MAP: {
+  en: string;
+  af: string;
+  tokens: string[];
+}[] = [
+  {
+    en: "Restaurant / Bar",
+    af: "Restaurant / Kroeg",
+    tokens: ["restaurant", "bar", "kroeg", "eetplek", "pub", "cafe", "bistro"],
+  },
+  {
+    en: "Shops, Groceries & Gas",
+    af: "Winkels, Kruideniers & Gas",
+    tokens: [
+      "shops groceries gas",
+      "shops and groceries and gas",
+      "winkels kruideniers en gas",
+      "winkels kruideniers gas",
+      "shops",
+      "groceries",
+      "winkels",
+      "kruideniers",
+      "gas",
+    ],
+  },
+  {
+    en: "Farm & Agricultural",
+    af: "Plaas & Landbou",
+    tokens: ["farm agricultural", "farm and agricultural", "plaas en landbou", "plaas landbou", "landbou"],
+  },
+  {
+    en: "Home & Maintenance",
+    af: "Huis & Onderhoud",
+    tokens: ["home maintenance", "home and maintenance", "huis en onderhoud", "huis onderhoud", "onderhoud"],
+  },
+  {
+    en: "Health & Pets",
+    af: "Gesondheid & Troeteldiere",
+    tokens: ["health pets", "health and pets", "gesondheid en troeteldiere", "gesondheid troeteldiere", "troeteldiere"],
+  },
+  {
+    en: "Other Services",
+    af: "Ander Dienste",
+    tokens: ["other services", "ander dienste", "dienste"],
+  },
+];
+
+function formatBusinessCategoryLabel(rawCat: unknown, lang: Lang): string {
+  const raw =
+    typeof rawCat === "string"
+      ? rawCat.trim()
+      : rawCat
+        ? String(rawCat).trim()
+        : "";
+  if (!raw) return "";
+
+  const canonical = resolveCanonicalCategory(raw);
+  const localized = localizeCategory(canonical, lang);
+  const normLocalized = normalizeCategoryToken(localized);
+  const normRaw = normalizeCategoryToken(canonical);
+
+  for (const pair of BUSINESS_CATEGORY_PAIR_MAP) {
+    const targetLabel = lang === "af" ? pair.af : pair.en;
+    if (
+      normLocalized === normalizeCategoryToken(pair.en) ||
+      normLocalized === normalizeCategoryToken(pair.af) ||
+      normRaw === normalizeCategoryToken(pair.en) ||
+      normRaw === normalizeCategoryToken(pair.af)
+    ) {
+      return targetLabel;
+    }
+    if (
+      pair.tokens.some(
+        (tok) =>
+          normLocalized.includes(tok) ||
+          normRaw.includes(tok),
+      )
+    ) {
+      return targetLabel;
+    }
+  }
+
+  if (canonical.includes(" / ")) {
+    const parts = canonical
+      .split(" / ")
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (parts.length >= 2) {
+      return lang === "af" ? parts[parts.length - 1] : parts[0];
+    }
+  }
+
+  return localized || canonical;
 }
 
 function splitMultiCategories(raw: string): string[] {
@@ -1232,27 +1359,27 @@ function AppContent() {
   };
 
   const isVisibleBusiness = (row: Row) => {
-  const status = String(pickField(row, ["Status", "status"]) || "ACTIVE")
-    .trim()
-    .toUpperCase();
-  const auth = String(pickField(row, ["Authorized", "authorized"]) || "YES")
-    .trim()
-    .toUpperCase();
+    const status = String(pickField(row, ["Status", "status"]) || "ACTIVE")
+      .trim()
+      .toUpperCase();
+    const auth = String(pickField(row, ["Authorized", "authorized"]) || "YES")
+      .trim()
+      .toUpperCase();
 
-  if (auth === "UNAUTHORIZED" || auth === "DUPLICATE") return false;
-  if (
-    [
-      "DUPLICATE_REVIEW",
-      "DUPLICATE",
-      "REMOVED",
-      "SUPERSEDED",
-      "INACTIVE",
-    ].includes(status)
-  ) {
-    return false;
-  }
-  return true;
-};
+    if (auth === "UNAUTHORIZED" || auth === "DUPLICATE") return false;
+    if (
+      [
+        "DUPLICATE_REVIEW",
+        "DUPLICATE",
+        "REMOVED",
+        "SUPERSEDED",
+        "INACTIVE",
+      ].includes(status)
+    ) {
+      return false;
+    }
+    return true;
+  };
 
   const isActiveEventOrNotice = (row: Row) => {
     const status = String(pickField(row, ["Status", "status"]) || "ACTIVE")
@@ -1812,7 +1939,7 @@ function AppContent() {
       shortDesc ||
       cleanText(localized(row, lang, "")) ||
       [
-        categoryName(categoryRaw, lang),
+        formatBusinessCategoryLabel(categoryRaw, lang),
         plotClean ? `${t.plot} ${plotClean}` : "",
       ]
         .filter(Boolean)
@@ -1869,7 +1996,7 @@ function AppContent() {
               .filter(Boolean)
               .map((catItem, i) => (
                 <span className="category-pill" key={`${catItem}-${i}`}>
-                  {categoryName(catItem, lang)}
+                  {formatBusinessCategoryLabel(catItem, lang)}
                 </span>
               ))}
             {plotClean && (
@@ -1920,8 +2047,10 @@ function AppContent() {
 
   const renderMarketCard = (row: Row) => {
     const title =
-      (lang === "af" && strField(row, "Item Title_AF")) ||
-      strField(row, "Item Title") ||
+      (lang === "af" &&
+        (strField(row, "Item Title_AF") ||
+          strField(row, "Item Titel / Item Title_AF"))) ||
+      pickField(row, ["Item Titel / Item Title", "Item Title", "Item_Title"]) ||
       (lang === "en" ? "Marketplace item" : "Markitem");
     const isSold = strField(row, "Status").toUpperCase() === "SOLD";
     const description = localized(
@@ -1929,19 +2058,27 @@ function AppContent() {
       lang,
       lang === "af"
         ? t.noDescription
-        : strField(row, "Description") || t.noDescription,
+        : pickField(row, ["Beskrywing / Description", "Description"]) ||
+            t.noDescription,
     );
     const message = t.stillAvailable.replace("{item}", title);
-    const contact = whatsappUrl(
-      strField(row, "Seller WhatsApp Number"),
-      message,
-    );
+    const sellerNumber = pickField(row, [
+      "Verkoper WhatsApp Nommer / Seller WhatsApp Number",
+      "Seller WhatsApp Number",
+    ]);
+    const contact = whatsappUrl(sellerNumber, message);
     const rawPrice =
       lang === "af"
-        ? strField(row, "Price_AF") || strField(row, "Price (R)")
-        : strField(row, "Price (R)");
-    const plotClean = strField(row, "Plot Number").replace(/^plot\s*/i, "");
+        ? strField(row, "Price_AF") ||
+          pickField(row, ["Prys (R) / Price (R)", "Price (R)"])
+        : pickField(row, ["Prys (R) / Price (R)", "Price (R)"]);
+    const rawPlot = pickField(row, [
+      "Plotnommer (Opsioneel) / Plot Number (Optional)",
+      "Plot Number",
+    ]);
+    const plotClean = rawPlot.replace(/^plot\s*/i, "");
     const refCode = strField(row, "Generated_Ref");
+    const rawCategory = pickField(row, ["Kategorie / Category", "Category"]);
     const rawImages = pickField(row, [
       "Direct_Image_URL",
       "Upload Photo",
@@ -1992,7 +2129,7 @@ function AppContent() {
           )}
           <div className="listing-meta">
             <span className="category-pill">
-              {categoryName(row.Category, lang)}
+              {categoryName(rawCategory, lang)}
             </span>
             {plotClean && (
               <span>
@@ -2018,16 +2155,16 @@ function AppContent() {
               <span className="listing-detail">{t.noContact}</span>
             )}
             {!isSold && (
-           <a
-             className="text-link"
-             href={buildManageFormUrl("marketplace", refCode, row)}
-             target="_blank"
-             rel="noreferrer"
-             data-testid={`link-mark-sold-${row._id}`}
-           >
-             {t.markSold}
-           </a>
-         )}
+              <a
+                className="text-link"
+                href={buildManageFormUrl("marketplace", refCode, row)}
+                target="_blank"
+                rel="noreferrer"
+                data-testid={`link-mark-sold-${row._id}`}
+              >
+                {t.markSold}
+              </a>
+            )}
           </div>
         </div>
       </article>
@@ -2050,10 +2187,10 @@ function AppContent() {
       (lang === "en" ? "Community update" : "Gemeenskapsnuus");
     const refCode = strField(row, "Generated_Ref");
     const manageFormUrl = buildManageFormUrl(
-  kind === "notices" ? "notice" : "event",
-  refCode,
-  row,
-);
+      kind === "notices" ? "notice" : "event",
+      refCode,
+      row,
+    );
     const manageLabel =
       lang === "af"
         ? "Dateer plasing op / Verwyder plasing"
@@ -2115,13 +2252,13 @@ function AppContent() {
             )}
           </div>
           {refCode && (
-         <span
-           className="reference-badge"
-           data-testid={`badge-${kind}-reference-${row._id}`}
-         >
-           {t.reference}: {refCode}
-         </span>
-       )}
+            <span
+              className="reference-badge"
+              data-testid={`badge-${kind}-reference-${row._id}`}
+            >
+              {t.reference}: {refCode}
+            </span>
+          )}
           <div className="listing-meta">
             {typeLabel && (
               <span className="category-pill">
@@ -2239,7 +2376,11 @@ function AppContent() {
           ) : filter === "Town Runs & Lifts" ? (
             <Car size={14} />
           ) : null}
-          {filter === "All" ? t.all : categoryName(filter, lang)}
+          {filter === "All"
+            ? t.all
+            : kind === "businesses"
+              ? formatBusinessCategoryLabel(filter, lang)
+              : categoryName(filter, lang)}
         </button>
       ))}
     </div>
@@ -2796,7 +2937,7 @@ function AppContent() {
                   display: "inline-block",
                 }}
               />
-              <span>{categoryName(catKey, lang)}</span>
+              <span>{formatBusinessCategoryLabel(catKey, lang)}</span>
             </span>
           ))}
           {showEditMap && (
@@ -2993,7 +3134,7 @@ function AppContent() {
                     : ""}
                 </strong>
                 <span className="listing-meta">
-                  {categoryName(
+                  {formatBusinessCategoryLabel(
                     pickField(selectedPlotBiz.biz, [
                       "Kategorie / Category",
                       "Category",

@@ -2142,25 +2142,29 @@ function AppContent() {
   };
 
   const renderMarketCard = (row: Row) => {
-    const title =
-      lang === "af"
-        ? strField(row, "Item Title_AF") ||
-          strField(row, "Item Titel / Item Title_AF") ||
-          pickField(row, ["Item Titel / Item Title", "Item Title", "Item_Title"]) ||
-          "Markitem"
-        : strField(row, "Item Title_EN") ||
-          strField(row, "Item_Title_EN") ||
-          pickField(row, ["Item Titel / Item Title", "Item Title", "Item_Title"]) ||
-          "Marketplace item";
-    const isSold = strField(row, "Status").toUpperCase() === "SOLD";
-    const description = localized(
-      row,
-      lang,
-      lang === "af"
-        ? t.noDescription
-        : pickField(row, ["Beskrywing / Description", "Description"]) ||
-            t.noDescription,
-    );
+  const title =
+    lang === "af"
+      ? strField(row, "Titel_AF") ||
+        strField(row, "Title_AF") ||
+        strField(row, "Item Title_AF") ||
+        strField(row, "Item Titel / Item Title_AF") ||
+        pickField(row, ["Item Titel / Item Title", "Item Title", "Item_Title"]) ||
+        "Markitem"
+      : strField(row, "Titel_EN") ||
+        strField(row, "Title_EN") ||
+        strField(row, "Item Title_EN") ||
+        strField(row, "Item_Title_EN") ||
+        pickField(row, ["Item Titel / Item Title", "Item Title", "Item_Title"]) ||
+        "Marketplace item";
+  const isSold = strField(row, "Status").toUpperCase() === "SOLD";
+  const description = localized(
+    row,
+    lang,
+    lang === "af"
+      ? t.noDescription
+      : pickField(row, ["Beskrywing / Description", "Description"]) ||
+          t.noDescription,
+  );
     const message = t.stillAvailable.replace("{item}", title);
     const sellerNumber = pickField(row, [
       "Verkoper WhatsApp Nommer / Seller WhatsApp Number",
@@ -2512,7 +2516,40 @@ function AppContent() {
     </section>
   );
 
-  const renderNoticesSection = () => (
+  const parseNoticeDate = (row: Row): number => {
+  const raw =
+    strField(row, "Timestamp") ||
+    strField(row, "timestamp") ||
+    strField(row, "Created_At") ||
+    strField(row, "Date") ||
+    "";
+
+  const parsed = Date.parse(raw);
+  if (!Number.isNaN(parsed)) return parsed;
+
+  // Fallback for DD/MM/YYYY HH:mm:ss strings if Date.parse rejects them
+  const match = raw.match(
+    /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/
+  );
+  if (match) {
+    const day = Number(match[1]);
+    const month = Number(match[2]) - 1;
+    const year = Number(match[3]);
+    const hour = Number(match[4] || 0);
+    const minute = Number(match[5] || 0);
+    const second = Number(match[6] || 0);
+    return new Date(year, month, day, hour, minute, second).getTime();
+  }
+
+  return 0;
+};
+
+const renderNoticesSection = () => {
+  const sortedVisibleNotices = [...visibleNotices].sort(
+    (a, b) => parseNoticeDate(b) - parseNoticeDate(a)
+  );
+
+  return (
     <section className="section-panel" key="notices">
       <div className="section-head">
         <div>
@@ -2531,11 +2568,12 @@ function AppContent() {
           {t.postNotice}
         </a>
       </div>
-      {stateFor("notices", visibleNotices, (row) =>
+      {stateFor("notices", sortedVisibleNotices, (row) =>
         renderEventOrNoticeCard(row, "notices"),
       )}
     </section>
   );
+};
 
   const searchResults = useMemo(
     () => ({
